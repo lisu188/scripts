@@ -1,0 +1,11 @@
+{
+	"stocks" : {
+		"11BIT" : 80,
+		"CDPROJEKT" : 250,
+		"COMARCH" : 35,
+		"FARM51" : 500,
+		"PGE" : 250
+	},
+	"start" : 25000,
+	"free" : 306.96
+}
