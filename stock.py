@@ -1,3 +1,39 @@
+
+def main():
+    from sys import argv
+    from json import loads
+    from time import sleep
+    data=loads(open(argv[1]).read())
+    stocks=data['stocks']
+
+    
+    current_values={}
+    for val in stocks:
+        current_values[val]=-1
+        
+    while True:
+        do_print=False
+        for val in stocks:
+            stock_val=get_stock(val)
+            if stock_val != current_values[val]:
+                do_print=True
+                current_values[val]=stock_val
+                stock_count=stocks[val]
+                stock_total=stock_val*stock_count
+                print(val,stock_count,stock_val,stock_total)
+
+        if do_print:
+            summary=data['free']
+            start=data['start']
+            print()
+            print("Free Float:",summary)
+            for val in stocks:
+                summary+=current_values[val]*stocks[val]
+            print("Stock Total:",summary)
+            print("Total Profit:",'%.2f'%((summary-start)/start*100)+"%")
+            print()
+        sleep(10)
+    
 def get_stock(valor):
     from html.parser import HTMLParser
     class StockParser(HTMLParser):
@@ -18,19 +54,5 @@ def get_stock(valor):
     return parser.stock
     
 if __name__=='__main__':
-    from sys import argv
-    from json import loads
-    data=loads(open(argv[1]).read())
-    stocks=data['stocks']
-    summary=data['free']
-    start=data['start']
-    print("Free Float:",summary)
-    for val in stocks:
-        stock_val=get_stock(val)
-        stock_count=stocks[val]
-        stock_total=stock_val*stock_count
-        summary+=stock_total
-        print(val,stock_count,stock_val,stock_total)
-    print("Stock Total:",summary)
-    print("Total Profit:",'%.2f'%((summary-start)/start*100)+"%")
+    main()
     
