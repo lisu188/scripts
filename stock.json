@@ -1,11 +1,11 @@
 {
 	"stocks" : {
-		"11BIT" : 80,
-		"CDPROJEKT" : 250,
-		"COMARCH" : 35,
-		"FARM51" : 500,
-		"PGE" : 250
+		"11BIT" : 110,
+		"CDPROJEKT" : 300,
+		"COMARCH" : 43,
+		"FARM51" : 300,
+		"CIGAMES" : 200
 	},
-	"start" : 25000,
-	"free" : 306.96
+	"start" : 27500,
+	"free" : 36.21
 }
