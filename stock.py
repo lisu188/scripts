@@ -1,9 +1,10 @@
+#! /usr/bin/env python
 
 def main():
     from sys import argv
     from json import loads
     from time import sleep
-    data=loads(open(argv[1]).read())
+    data=loads(open('stock.json').read())
     stocks=data['stocks']
 
     
