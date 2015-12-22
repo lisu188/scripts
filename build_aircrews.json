@@ -1,0 +1,21 @@
+{
+  "runtree": "C:\\runtree",
+  "source_location": "C:\\Users\\SG0946166\\git\\apdac_crewmgr\\crewmanager",
+  "intellij": "C:\\Program Files (x86)\\JetBrains\\IntelliJ IDEA 15.0.2",
+  "intellij_launcher_port": 7533,
+  "encoding": "UTF-8",
+  "java_bin": "C:\\Program Files\\Java\\jdk1.7.0_79\\bin\\java",
+  "heap_space": "-Xmx4096m",
+  "perm_size": "-XX:MaxPermSize=16000m",
+  "maven_repo": "C:\\Users\\SG0946166\\.m2\\repository",
+  "mvn_settings_path": "C:\\Users\\SG0946166\\.m2\\settings.xml",
+  "profiles": [
+    "deploy_jar_to_runtree",
+    "promote_artifacts_to_runtree"
+  ],
+  "threads": 16,
+  "goals": [
+    "clean",
+    "install"
+  ]
+}

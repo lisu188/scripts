@@ -1,9 +1,9 @@
 import base64
 import math
-from tkinter import Tk, Canvas
 import zlib
-import jsonpickle
+from tkinter import Tk, Canvas
 
+import jsonpickle
 
 jsonpickle.set_encoder_options('simplejson', sort_keys=True, indent=4, compactly=False)
 
@@ -15,10 +15,12 @@ PLAYER_SIZE = 1423
 STACK_SIZE = 725
 UNIT_SIZE = 31
 
+
 def bits(bytes):
     for b in bytes:
         for i in reversed(range(8)):
             yield (b >> i) & 1
+
 
 class Player:
     def __init__(self, id=-1, stream=None):
@@ -30,6 +32,7 @@ class Player:
             stream[PLAYERS_OFFSET + id * PLAYER_SIZE + i] = namearr[i]
         return
 
+
 class Stack:
     def __init__(self, id=-1, stream=None):
         if id == -1:
@@ -38,7 +41,9 @@ class Stack:
             self.dir = 0
             self.units = []
             return
-        self.stream = base64.b64encode(zlib.compress(stream[UNITS_OFFSET + id * STACK_SIZE:UNITS_OFFSET + (id + 1) * STACK_SIZE])).decode("utf-8")
+        self.stream = base64.b64encode(
+                zlib.compress(stream[UNITS_OFFSET + id * STACK_SIZE:UNITS_OFFSET + (id + 1) * STACK_SIZE])).decode(
+            "utf-8")
         self.pos = [stream[UNITS_OFFSET + id * STACK_SIZE], stream[UNITS_OFFSET + id * STACK_SIZE + 2]]
         self.player = stream[UNITS_OFFSET + id * STACK_SIZE + 4]
         self.dir = stream[UNITS_OFFSET + id * STACK_SIZE + 5]
@@ -64,6 +69,7 @@ class Stack:
     def getDecodedStream(self):
         return bytearray(zlib.decompress(base64.b64decode(self.stream)))
 
+
 class Unit:
     def __init__(self, stackid=-1, id=-1, stream=None):
         if id == -1:
@@ -75,7 +81,10 @@ class Unit:
             self.morale = 0
             self.exp = 0
             return
-        self.stream = base64.b64encode(zlib.compress(stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE:UNITS_OFFSET + stackid * STACK_SIZE + 6 + (id + 1) * UNIT_SIZE])).decode("utf-8")
+        self.stream = base64.b64encode(zlib.compress(stream[
+                                                     UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE:UNITS_OFFSET + stackid * STACK_SIZE + 6 + (
+                                                                                                                                                            id + 1) * UNIT_SIZE])).decode(
+                "utf-8")
         self.type = stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE]
         self.subtype = stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 1]
         self.move = stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 8]
@@ -85,13 +94,13 @@ class Unit:
         self.exp = stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 12]
 
     def save(self, stackid, id, stream):
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE] = self.type
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 1] = self.subtype
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 8] = self.move
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 9] = self.health
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 10] = self.shout
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 11] = self.morale
-            stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 12] = self.exp
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE] = self.type
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 1] = self.subtype
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 8] = self.move
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 9] = self.health
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 10] = self.shout
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 11] = self.morale
+        stream[UNITS_OFFSET + stackid * STACK_SIZE + 6 + id * UNIT_SIZE + 12] = self.exp
 
     def getDecodedStream(self):
         return bytearray(zlib.decompress(base64.b64decode(self.stream)))
@@ -134,11 +143,11 @@ class Game:
         stream[140016] = self.x
         stream[140020] = self.y
         for i in range(16):
-                stream[i] = namearr[i]
+            stream[i] = namearr[i]
         for playerid in range(5):
             playerExploredOffset = PLAYERS_OFFSET + playerid * PLAYER_SIZE + EXPLORED_OFFSET
             for i in range(1300):
-                    stream[playerExploredOffset + i] = 0
+                stream[playerExploredOffset + i] = 0
         for i in range(10000):
             tile = self.tiles.get(i)
             if tile == None:
@@ -153,8 +162,8 @@ class Game:
                 stack = Stack()
             stack.save(i, stream=stream)
         with open(file, 'wb') as output:
-                    output.write(stream)
-                    output.close()
+            output.write(stream)
+            output.close()
 
     def getStackAt(self, x, y):
         for stack in self.stacks:
@@ -182,6 +191,7 @@ class Game:
         for tile in self.tiles:
             if not playerid in self.tiles[tile].explored:
                 self.tiles[tile].explored.append(playerid)
+
 
 class Tile:
     def __init__(self, id, stream):
@@ -217,12 +227,15 @@ class Tile:
     def getDecodedStream(self):
         return bytearray(zlib.decompress(base64.b64decode(self.stream)))
 
+
 def load(file):
     with open(file, "rb") as file:
         return Game(bytearray(file.read()))
 
+
 def loadJson(file):
     with open(file, "r") as file:
         return jsonpickle.decode(file.read(), keys=True)
+
 
 GAME = load("C:\\Users\\Andrzej\\Documents\\Gry\\Clash\\LONGSOFT\\CLASH\\SAVE\\0.dat")

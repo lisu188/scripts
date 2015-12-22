@@ -4,12 +4,15 @@
 import math
 from random import random, shuffle
 
+
 class Teacher(object):
     """ generated source for class Teacher """
+
     def __init__(self, X, Y):
         """ generated source for method __init__ """
         self.In = X
         self.Out = Y
+
 
 class Neuro(object):
     def __init__(self, tab, alfa=0.2, beta=1, eta=0.8):
@@ -20,9 +23,12 @@ class Neuro(object):
         self.eta = eta
         self.struct = tab
         self.NW = len(self.struct)
-        self.neuro = [[[0 for k in range(self.struct[i])] for j in range(self.struct[i + 1])] for i in range(self.NW - 1)]
-        self.prev = [[[0 for k in range(self.struct[i])] for j in range(self.struct[i + 1])] for i in range(self.NW - 1)]
-        self.diff = [[[0 for k in range(self.struct[i])] for j in range(self.struct[i + 1])] for i in range(self.NW - 1)]
+        self.neuro = [[[0 for k in range(self.struct[i])] for j in range(self.struct[i + 1])] for i in
+                      range(self.NW - 1)]
+        self.prev = [[[0 for k in range(self.struct[i])] for j in range(self.struct[i + 1])] for i in
+                     range(self.NW - 1)]
+        self.diff = [[[0 for k in range(self.struct[i])] for j in range(self.struct[i + 1])] for i in
+                     range(self.NW - 1)]
         for i in range(self.NW - 1):
             for j in range(self.struct[i + 1]):
                 for k in range(self.struct[i]):
@@ -119,7 +125,7 @@ class Neuro(object):
         if erms > 0:
             iters = 0;
             while (self.ERMS() > erms):
-                if(iters == ite):
+                if (iters == ite):
                     return False
                 self.teach(ite=1)
                 iters += 1
@@ -141,7 +147,8 @@ class Neuro(object):
                 for j in range(self.NW - 1):
                     for k in range(self.struct[j + 1]):
                         for l in range(self.struct[j]):
-                            self.neuro[j][k][l] += self.eta * E[j][k] * O[j][l] +self.alfa*self.diff[j][k][l]/len(self.teachers);
+                            self.neuro[j][k][l] += self.eta * E[j][k] * O[j][l] + self.alfa * self.diff[j][k][l] / len(
+                                    self.teachers);
 
     def ERMS(self):
         ERMS = 0
@@ -175,4 +182,3 @@ class Neuro(object):
             ERMS += math.sqrt(tmp / self.struct[self.NW - 1])
             i += 1
         return (ERMS) / (size)
-
