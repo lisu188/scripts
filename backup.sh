@@ -1,6 +1,6 @@
 #!/bin/bash
 cd $HOME
-git add .
+find . | xargs git add
 git commit -a -m"`date`"
 git push
 git gc --aggressive
