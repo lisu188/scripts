@@ -29,3 +29,5 @@ sudo systemctl start xrdp-sesman.service
 
 sudo systemctl enable sshd.service
 sudo systemctl start sshd.service
+
+sudo dnf install http://download.teamviewer.com/download/teamviewer.i686.rpm
