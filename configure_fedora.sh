@@ -1,7 +1,7 @@
 #/bin/bash
 cd ~
 
-sudo dnf install -y http://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-23.noarch.rpm
+sudo dnf install -y http://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-25.noarch.rpm
 sudo dnf install -y python-devel python3-devel
 sudo dnf install -y gcc-c++
 sudo dnf install -y boost*
@@ -11,7 +11,7 @@ sudo dnf install -y git
 sudo dnf install -y xrdp
 sudo dnf install -y http://download.teamviewer.com/download/teamviewer.i686.rpm
 
-cat packages | xargs -n 1 sudo dnf install -y
+#cat packages | xargs -n 1 sudo dnf install -y
 sudo dnf clean all
 
 git config --global credential.helper 'cache'
@@ -43,4 +43,4 @@ sudo hostnamectl set-hostname --static "fedora"
 #sudo dnf system-upgrade reboot
 
 #list packages
-#dnf list | cut -f1 -d" " | cut -f 1 -d. | sort > packages
+#dnf list | cut -f1 -d" " | cut -f 1 -d. | sort | uniq -u > packages
