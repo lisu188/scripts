@@ -31,3 +31,11 @@ sudo systemctl enable sshd.service
 sudo systemctl start sshd.service
 
 sudo dnf install -y http://download.teamviewer.com/download/teamviewer.i686.rpm
+
+sudo sed -i 's/^#autologin-user=.*/autologin-user=andrz/' /etc/lightdm/lightdm.conf
+sudo sed -i 's/^#autologin-user-timeout=.*/autologin-user-timeout=0/' /etc/lightdm/lightdm.conf
+sudo sed -i 's/^#user-session=.*/user-session=mate/' /etc/lightdm/lightdm.conf
+
+#sudo dnf upgrade --refresh
+#sudo dnf system-upgrade download --refresh --releasever=25
+#sudo dnf system-upgrade reboot
