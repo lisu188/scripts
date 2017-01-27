@@ -1,17 +1,19 @@
 #/bin/bash
 cd ~
 
+sudo dnf upgrade --refresh -y
+
 sudo dnf install -y http://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-23.noarch.rpm
-
 sudo dnf install -y python-devel python3-devel
-
 sudo dnf install -y gcc-c++
 sudo dnf install -y boost*
 sudo dnf install -y SDL*
-
 sudo dnf install -y texstudio
-
 sudo dnf install -y git
+sudo dnf install -y xrdp
+sudo dnf install -y http://download.teamviewer.com/download/teamviewer.i686.rpm
+
+sudo dnf clean all
 
 git config --global credential.helper 'cache'
 git config --global user.name 'Lis, Andrzej'
@@ -21,7 +23,6 @@ git config --global core.eol 'lf'
 git config --global core.autocrlf 'input'
 git config --global core.excludesfile '~/.gitignore'
 
-sudo dnf install -y xrdp
 sudo systemctl enable xrdp.service
 sudo systemctl start xrdp.service
 sudo systemctl enable xrdp-sesman.service
@@ -30,11 +31,11 @@ sudo systemctl start xrdp-sesman.service
 sudo systemctl enable sshd.service
 sudo systemctl start sshd.service
 
-sudo dnf install -y http://download.teamviewer.com/download/teamviewer.i686.rpm
-
 sudo sed -i 's/^#autologin-user=.*/autologin-user=andrz/' /etc/lightdm/lightdm.conf
 sudo sed -i 's/^#autologin-user-timeout=.*/autologin-user-timeout=0/' /etc/lightdm/lightdm.conf
 sudo sed -i 's/^#user-session=.*/user-session=mate/' /etc/lightdm/lightdm.conf
+
+sudo hostnamectl set-hostname --static "fedora"
 
 #sudo dnf upgrade --refresh
 #sudo dnf system-upgrade download --refresh --releasever=25
