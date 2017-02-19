@@ -9,6 +9,8 @@ from sys import argv
 
 from mutagen.easyid3 import EasyID3
 
+from zutil import getFileList
+
 BLACKLIST = ['/', '*', '?']
 MP3 = ".mp3"
 
@@ -34,13 +36,6 @@ def removeEmptyFolders(path):
     if len(files) == 0:
         print("Removing empty folder:" + path)
         os.rmdir(path)
-
-
-def getFileList(dir, ext):
-    for root, dirs, files in os.walk(dir):
-        for file in files:
-            if file.endswith("." + ext):
-                yield os.path.join(root, file)
 
 
 class Normalizer(metaclass=ABCMeta):
