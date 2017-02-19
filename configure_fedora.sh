@@ -1,18 +1,42 @@
 #/bin/bash
 cd ~
 
+#sudo dnf upgrade --refresh -y
+#sudo dnf install dnf-plugin-system-upgrade -y
+#sudo dnf system-upgrade download --refresh --releasever=25 -y
+#sudo dnf system-upgrade reboot
+
+sudo dnf upgrade -y
+
 sudo dnf install -y http://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-25.noarch.rpm
 sudo dnf install -y python-devel python3-devel
 sudo dnf install -y gcc-c++
 sudo dnf install -y boost*
 sudo dnf install -y SDL*
-sudo dnf install -y texstudio
 sudo dnf install -y git
 sudo dnf install -y xrdp
 sudo dnf install -y http://download.teamviewer.com/download/teamviewer.i686.rpm
+sudo dnf install -y redhat-rpm-config
+sudo dnf install -y ffmpeg-devel
+sudo dnf install -y jsoncpp-devel
+sudo dnf install -y cmake
 
-#cat packages | xargs -n 1 sudo dnf install -y
+cat << EOF > /etc/yum.repos.d/google-chrome.repo
+[google-chrome]
+name=google-chrome - \$basearch
+baseurl=http://dl.google.com/linux/chrome/rpm/stable/\$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://dl-ssl.google.com/linux/linux_signing_key.pub
+EOF
+
+sudo dnf install google-chrome-stable -y
+
 sudo dnf clean all
+
+#git clone https://github.com/xybu92/onedrive-d.git
+#cd onedrive-d
+#./inst install
 
 git config --global credential.helper 'cache'
 git config --global user.name 'Lis, Andrzej'
@@ -36,11 +60,3 @@ sudo sed -i 's/^#user-session=.*/user-session=mate/' /etc/lightdm/lightdm.conf
 
 sudo hostnamectl set-hostname --static "fedora"
 
-#system upgrade
-#sudo dnf upgrade --refresh -y
-#sudo dnf install dnf-plugin-system-upgrade -y
-#sudo dnf system-upgrade download --refresh --releasever=25
-#sudo dnf system-upgrade reboot
-
-#list packages
-#dnf list | cut -f1 -d" " | cut -f 1 -d. | sort | uniq -u > packages
