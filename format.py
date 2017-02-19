@@ -1,12 +1,9 @@
 #! /usr/bin/env python
 
-import tokenize
-import os
-import platform
-import subprocess
-import sys
 import json
+import os
 import py_compile
+import subprocess
 from itertools import chain
 
 DIR="."
