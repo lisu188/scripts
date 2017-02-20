@@ -1,5 +1,3 @@
-#!/bin/env python
-
 import sys
 
 from zutil import getFileList
@@ -24,7 +22,11 @@ def replace(str):
 
 
 if __name__ == '__main__':
-    for file in getFileList(sys.argv[1], "srt"):
+    if len(sys.argv) > 1:
+        path = sys.argv[1]
+    else:
+        path = input("Type path...\n")
+    for file in getFileList(path, "srt"):
         print("Processing: " + file)
         try:
             text = replace(open(file).read())
@@ -32,3 +34,5 @@ if __name__ == '__main__':
             print("Processed: " + file)
         except:
             print("Cannot process: " + file)
+
+    input("Press any key...")
