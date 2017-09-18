@@ -1,1 +1,1 @@
-b2 toolset=gcc address-model=64 variant=debug,release link=static,shared threading=multi -j16 install --prefix=c:\boost64
+./b2 toolset=gcc address-model=64 variant=debug,release link=static,shared threading=multi -j16 install --prefix=./boost64 cxxflags="-D_hypot=hypot"
