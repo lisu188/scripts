@@ -14,8 +14,8 @@ def getBit(n, k):
     return (n & (1 << k)) >> k
 
 
-DENSITY = 10
-TIMEOUT = 25
+DENSITY = 100
+TIMEOUT = 1000
 height = width = 500
 
 
@@ -50,8 +50,8 @@ class BinaryConverter:
             line_chart.title = 'ERMS'
             line_chart.add('ERMS', erms)
             line_chart.render_to_file(
-                    "graph/" + "erms" + str(neuro.ERMS()) + "_" + str(self.alfa) + "_" + str(self.beta) + "_" + str(
-                            self.eta) + ".svg")
+                "graph/" + "erms" + str(neuro.ERMS()) + "_" + str(self.alfa) + "_" + str(self.beta) + "_" + str(
+                    self.eta) + ".svg")
         for teacher in sorted(neuro.teachers, key=lambda x: x.In.index(1)):
             def scale(x):
                 if x > 0.8:
@@ -87,11 +87,8 @@ def guiNand(none):
     canvas.pack()
     canvas.create_image((width, height), state="normal")
 
-    def iterate():
-        neuro.teach(1000)
-        window.after(TIMEOUT, callback)
-
     def callback():
+        neuro.teach(1000)
         canvas.delete()
         canvas.create_image((width, height), state="normal")
         print(neuro.ERMS())
@@ -100,7 +97,7 @@ def guiNand(none):
                 x = i / DENSITY
                 y = j / DENSITY
                 useValue = neuro.use([x, y])[0]
-                value = (255 * useValue) // 1
+                value = int(255 * useValue)
                 if value < 255 / 2:
                     textColor = '#%02x%02x%02x' % (255, 255, 255)
                 else:
@@ -108,11 +105,11 @@ def guiNand(none):
                 color = '#%02x%02x%02x' % (value, value, value)
                 canvas.create_rectangle(i * width / DENSITY, j * height / DENSITY, (i + 1) * width / DENSITY,
                                         (j + 1) * height / DENSITY, fill=color)
-                canvas.create_text((i + 1 / 2) * width / DENSITY, (j + 1 / 2) * height / DENSITY, fill=textColor,
-                                   text=str(int(useValue * 100)))
-        window.after(TIMEOUT, iterate)
+                # canvas.create_text((i + 1 / 2) * width / DENSITY, (j + 1 / 2) * height / DENSITY, fill=textColor,
+                #                    text=str(int(useValue * 100)))
+        window.after(TIMEOUT, callback)
 
-    window.after(TIMEOUT, callback)
+    window.after(0, callback)
     window.mainloop()
 
 
