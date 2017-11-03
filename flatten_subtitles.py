@@ -1,3 +1,4 @@
+import os
 import sys
 
 from zutil import getFileList
@@ -23,16 +24,20 @@ def replace(str):
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:
-        path = sys.argv[1]
+        paths = sys.argv[1:]
     else:
-        path = input("Type path...\n")
-    for file in getFileList(path, "srt"):
-        print("Processing: " + file)
-        try:
-            text = replace(open(file).read())
-            open(file, "w").write(text)
-            print("Processed: " + file)
-        except:
-            print("Cannot process: " + file)
-
+        paths = [input("Type path...\n")]
+    for path in paths:
+        for file in getFileList(path, "txt"):
+            open(file.replace(".txt", ".srt"), "w").write(open(file).read())
+            os.remove(file)
+        for file in getFileList(path, "srt", "txt"):
+            try:
+                old_text = open(file).read()
+                new_text = replace(old_text)
+                if old_text != new_text:
+                    open(file, "w").write(new_text)
+                    print("Processed: " + file)
+            except:
+                print("Cannot process: " + file)
     input("Press any key...")
