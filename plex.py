@@ -2,9 +2,9 @@ import json
 
 import requests
 
-PLEX_URL = 'http://192.168.1.100:32400'
+PLEX_URL = 'http://localhost:32400'
 
-HEADERS = headers = {"X-Plex-Token": "3jVJc549jxQe1NW6mCzW", "Accept": "application/json"}
+HEADERS = headers = {"X-Plex-Token": "rq7Xzfy7hjg4jh58zgj5", "Accept": "application/json"}
 
 
 class Movie:
@@ -24,7 +24,7 @@ def get_url(postfix):
 
 
 def get_movies():
-    return json.loads(requests.get('http://192.168.1.100:32400/library/sections/1/all',
+    return json.loads(requests.get(PLEX_URL + '/library/sections/1/all',
                                    headers=HEADERS).text)
 
 
