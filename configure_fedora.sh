@@ -39,7 +39,7 @@ sudo dnf clean all
 #./inst install
 
 git config --global credential.helper 'cache'
-git config --global user.name 'Lis, Andrzej'
+git config --global user.name 'Andrzej Lis'
 git config --global user.email 'andrzej.lis3@gmail.com'
 git config --global push.default 'simple'
 git config --global core.eol 'lf'
@@ -59,4 +59,3 @@ sudo sed -i 's/^#autologin-user-timeout=.*/autologin-user-timeout=0/' /etc/light
 sudo sed -i 's/^#user-session=.*/user-session=mate/' /etc/lightdm/lightdm.conf
 
 sudo hostnamectl set-hostname --static "fedora"
-
