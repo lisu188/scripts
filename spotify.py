@@ -2,6 +2,8 @@ import json
 
 import requests
 
+CLIENT_ID = '1aa49071301549ad869e22dfb5e4982c'
+
 SHORT_TERM = 'short_term'
 
 MID_TERM = 'medium_term'
@@ -12,30 +14,32 @@ LONG_TERM = 'long_term'
 NO_TRACKS = 50
 NO_ARTISTS = 50
 
-OAUTH = 'BQDiAzGM6su0e9z01dLPNhv2KUHatNXccVQne54GFp7uGu7HpkvUjLy7dv8B9Cleo0-Uaie6SLY295EwMzT6BrdChlawW6Ow0IXoQHj0Au2kS1ubXdFa-Xg28bol2WyehCEUNYO5qApgtkOxAxI7yZQO7D6E54aZKdei5Yl-x5gh2pNZg0rMRfHygXbne1gL7U6ngUlOY0XrT4jWqGpIVNAXYkQa4BhJHsna1izXt_YQ-7KTR7a4ewkU487fQnSkw2ranbzUCk_IV2CY'
+OAUTH = 'BQAm0RXrVrqycs4EHHgPXErWLwuylXlb9xFp2H6izVQfgWTXayIEg4UkRWj2TQDGh2gl84Fp01cQqDU8v4iASCDaotHa3B8oA60ra4vDIcuE4buHVm9qVpT-6x_t6MXlpObbSk3Y9lE6lzgEba8F6XLbq6elANzqlygHIwaufmgLspNyprONWNQuJHHO7pqQXtxIpUJk6t6jKGLSX3kzQRtx7nC4H6bNoC95x2KW5toqG0eFSiTOw6LG3sPXwBE4iNAyHAAOk6tKqB8x'
 HEADERS = headers = {"Authorization": "Bearer " + OAUTH, "Accept": "application/json"}
 LONG_TERM_TRACKS = '6A6hpuDRkCsGoV2miFbzpU'
 MID_TERM_TRACKS = '0w2PqY5nTBPJXwzTG6clLb'
 SHORT_TERM_TRACKS = '5kkjaMkFKKkkB3zpJqImDR'
 MIXED_TERM_TRACKS = '0N2EAZQtiPqekx6P4QmalX'
 
+LAST_FM_API_KEY = 'c3c759ad5b06810beb776eb400d4dc8f'
 
-def doGet(url, params={}):
+
+def doGet(url, params={}, headers=HEADERS):
+    get = requests.get(url, headers=headers, params=params)
     return json.loads(
-        requests.get(url, headers=HEADERS,
-                     params=params).text)
+        get.text)
 
 
-def doPost(url, data={}, params={}):
+def doPost(url, data={}, params={}, headers=HEADERS):
+    post = requests.post(url, headers=headers, params=params, json=data)
     return json.loads(
-        requests.post(url, headers=HEADERS,
-                      params=params, json=data).text)
+        post.text)
 
 
-def doDelete(url, data, params={}, ):
+def doDelete(url, data, params={}, headers=HEADERS):
+    delete = requests.delete(url, headers=headers, params=params, json=data)
     return json.loads(
-        requests.delete(url, headers=HEADERS,
-                        params=params, json=data).text)
+        delete.text)
 
 
 def getTopTracks(term_interval):
@@ -143,14 +147,31 @@ def getDiff(old, new):
     return set(tracksToRemove)
 
 
-if __name__ == "__main__":
+def updateTopPlaylists():
     long = getTopTracksIds(LONG_TERM)
     print(modifyPlayList(LONG_TERM_TRACKS, long))
-
     mid = getTopTracksIds(MID_TERM)
     print(modifyPlayList(MID_TERM_TRACKS, mid))
-
     short = getTopTracksIds(SHORT_TERM)
     print(modifyPlayList(SHORT_TERM_TRACKS, short))
-
     print(modifyPlayList(MIXED_TERM_TRACKS, set(list(short) + list(mid) + list(long))))
+
+
+def getTopLastFm():
+    topTracks = doGet('http://ws.audioscrobbler.com/2.0',
+                      params={'method': 'user.gettoptracks', 'user': 'lisek188', 'api_key': LAST_FM_API_KEY,
+                              'format': 'json',
+                              'limit': 250})
+    for track in topTracks['toptracks']['track']:
+        yield track['artist']['name'], track['name']
+
+
+if __name__ == "__main__":
+    for artist, track in getTopLastFm():
+        get = doGet('https://api.spotify.com/v1/search',
+                    params={'q': 'artist:%s track:%s' % (artist, track), 'type': 'track'})
+        items = get['tracks']['items']
+        if (len(items) > 0):
+            print('Found: ' + items[0]['artists'][0]['name'] + " - " + items[0]['name'])
+        else:
+            print('Not found: ' + artist + " - " + track)
