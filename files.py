@@ -23,24 +23,29 @@ def to_eng(number):
     return str(number)+"B"
 
 
-PATH=sys.argv[1]
-SIZE=int(sys.argv[2])
+def main():
+    PATH = sys.argv[1]
+    SIZE = int(sys.argv[2])
 
-files=PriorityQueue()
+    files = PriorityQueue()
 
-for dirpath, dirnames, filenames in os.walk(PATH):
-    for d in dirnames:
-        path=os.path.join(dirpath,d)
-        try:
-            if files.qsize() > SIZE:
-                files.get()
-            files.put((get_size(path),path))
-        except:
-            pass
+    for dirpath, dirnames, filenames in os.walk(PATH):
+        for d in dirnames:
+            path = os.path.join(dirpath, d)
+            try:
+                if files.qsize() > SIZE:
+                    files.get()
+                files.put((get_size(path), path))
+            except Exception:
+                pass
 
-def qiter(q):
-    while not q.empty():
-        yield q.get() 
-    
-for path in reversed(list(qiter(files))):
-    print(path[1]+" "+to_eng(path[0]))
+    def qiter(q):
+        while not q.empty():
+            yield q.get()
+
+    for path in reversed(list(qiter(files))):
+        print(path[1] + " " + to_eng(path[0]))
+
+
+if __name__ == '__main__':
+    main()
