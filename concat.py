@@ -3,9 +3,9 @@ import os
 
 def main():
     # Hardcoded parameters
-    DIRECTORY = "C:\\Users\\andrz\\git\\winrisk\\src\\main\\java"  # Replace with the actual directory path
-    EXTENSIONS = ["java"]  # Replace or add more extensions as needed
-    OUTPUT_FILE = "winrisk.txt"
+    DIRECTORY = "C:\\Users\\andrz\\git\\spotify-web-api-demo\\src"  # Replace with the actual directory path
+    EXTENSIONS = ["kt","css","html","js"]  # Replace or add more extensions as needed
+    OUTPUT_FILE = "spotify-web-api-demo.txt"
 
     # Collect all matching files (this likely returns absolute paths)
     file_list = list(getFileList(DIRECTORY, *EXTENSIONS))
