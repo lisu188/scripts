@@ -63,6 +63,7 @@
     }
 
     let scene,camera,renderer,controls,group;
+    let ghostMat;
     let grid=Array.from({length:H}, ()=>Array.from({length:D}, ()=>Array(W).fill(0)));
     let piece, px, py, pz, orientations, target;
     let score=0;
@@ -101,6 +102,7 @@
         scene.add(L);
         group=new THREE.Group();
         scene.add(group);
+        ghostMat = new THREE.MeshStandardMaterial({color:0x444444,transparent:true,opacity:0.3});
     }
 
     function spawn(){
@@ -126,20 +128,24 @@
                     // simulate
                     const sim=grid.map(layer=>layer.map(row=>row.slice()));
                     for(const c of ori) sim[y+c[1]][z+c[2]][x+c[0]]=1;
-                    // score = sum of column heights
-                    let sum=0;
+                    // score = sum of column heights and holes
+                    let height=0,holes=0;
                     for(let xi=0;xi<W;xi++){
                         for(let zi=0;zi<D;zi++){
+                            let filled=false;
                             for(let yi=0;yi<H;yi++){
                                 if(sim[yi][zi][xi]){
-                                    sum += (H-yi);
-                                    break;
+                                    filled=true;
+                                    height += (H-yi);
+                                }else if(filled){
+                                    holes++;
                                 }
                             }
                         }
                     }
-                    if(sum < best.score){
-                        best={score:sum,ori,x,z,y};
+                    const score = height + holes*5;
+                    if(score < best.score){
+                        best={score,ori,x,z,y};
                     }
                 }
             }
@@ -202,6 +208,12 @@
             }
         }
         const matP=new THREE.MeshStandardMaterial({color:0xffaa00});
+        const matT=ghostMat;
+        for(const c of target.ori){
+            const m=new THREE.Mesh(geom,matT);
+            m.position.set(target.x+c[0]+0.5,target.y+c[1]+0.5,target.z+c[2]+0.5);
+            group.add(m);
+        }
         for(const c of piece){
             const m=new THREE.Mesh(geom,matP);
             m.position.set(px+c[0]+0.5,py+c[1]+0.5,pz+c[2]+0.5);
