@@ -1,0 +1,9 @@
+jsonpickle
+requests
+xmms
+Pillow
+mutagen
+pygal
+numpy
+tensorflow
+tensorflow_hub
