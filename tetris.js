@@ -1,8 +1,9 @@
 // 3D Tetris with 3D-aware autoplayer rendered using a simple
-// isometric projection so it works without external libraries.
+// projection. Arrow keys rotate the board for a pseudo 3D view.
 import { RX, RY, RZ, matMul, rotateAll, genOrientations } from './tetris_util.js';
 
-const W = 6, D = 6, H = 12, CELL = 20, SPEED = 300;
+const W = 6, D = 6, H = 12, SPEED = 300;
+export const CELL = 20;
 const SHAPES = [
   [[0,0,0],[1,0,0],[2,0,0],[3,0,0]],
   [[0,0,0],[1,0,0],[0,0,1],[1,0,1]],
@@ -17,12 +18,18 @@ let grid = Array.from({length:H}, () =>
 );
 let piece, px, py, pz, orientations, target;
 let score = 0;
-let ctx, originX, originY;
-const info = document.getElementById('info');
+let ctx;
+export let originX = 0, originY = 0;
+export let yaw = -Math.PI / 4, pitch = Math.PI / 6;
+let info;
 
-init();
-spawn();
-render();
+
+if (typeof document !== 'undefined') {
+  init();
+  spawn();
+  render();
+  requestAnimationFrame(loop);
+}
 
 let last = 0;
 function loop(t) {
@@ -36,10 +43,10 @@ function loop(t) {
     render();
   }
 }
-requestAnimationFrame(loop);
 
 function init() {
   const canvas = document.getElementById('c');
+  info = document.getElementById('info');
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
   ctx = canvas.getContext('2d');
@@ -51,25 +58,54 @@ function init() {
     originX = canvas.width / 2;
     originY = H * CELL + 50;
   });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') yaw -= Math.PI / 12;
+    else if (e.key === 'ArrowRight') yaw += Math.PI / 12;
+    else if (e.key === 'ArrowUp') pitch = Math.min(Math.PI / 2, pitch + Math.PI / 12);
+    else if (e.key === 'ArrowDown') pitch = Math.max(-Math.PI / 2, pitch - Math.PI / 12);
+  });
 }
 
-function iso(x, y, z) {
-  const angle = Math.PI / 6;
-  const sx = (x - z) * Math.cos(angle) * CELL;
-  const sy = (x + z) * Math.sin(angle) * CELL - y * CELL;
-  return [sx + originX, sy + originY];
+function project(x, y, z) {
+  const cy = Math.cos(yaw), syaw = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const x1 = cy * x - syaw * z;
+  const z1 = syaw * x + cy * z;
+  const y1 = cp * y - sp * z1;
+  const sx = x1 * CELL;
+  const screenY = -y1 * CELL;
+  return [sx + originX, screenY + originY];
+}
+
+function shade(color, f) {
+  const r = parseInt(color.slice(1,3),16)*f|0;
+  const g = parseInt(color.slice(3,5),16)*f|0;
+  const b = parseInt(color.slice(5,7),16)*f|0;
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawFace(points, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i=1;i<points.length;i++) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function drawCube(x, y, z, color) {
-  const [sx, sy] = iso(x, y, z);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(sx, sy);
-  ctx.lineTo(sx + CELL, sy - CELL / 2);
-  ctx.lineTo(sx, sy - CELL);
-  ctx.lineTo(sx - CELL, sy - CELL / 2);
-  ctx.closePath();
-  ctx.fill();
+  const p1 = project(x, y, z);
+  const p2 = project(x+1, y, z);
+  const p3 = project(x+1, y, z+1);
+  const p4 = project(x, y, z+1);
+  const p5 = project(x, y+1, z);
+  const p6 = project(x+1, y+1, z);
+  const p7 = project(x+1, y+1, z+1);
+  const p8 = project(x, y+1, z+1);
+
+  drawFace([p5,p6,p7,p8], shade(color,1));
+  drawFace([p5,p8,p4,p1], shade(color,0.8));
+  drawFace([p6,p7,p3,p2], shade(color,0.6));
 }
 
 function spawn() {
@@ -94,21 +130,31 @@ function computeTarget() {
         if (y < 0 || !canPlace(ori, x, y, z)) continue;
         const sim = grid.map(layer => layer.map(row => row.slice()));
         for (const c of ori) sim[y + c[1]][z + c[2]][x + c[0]] = 1;
-        let height = 0, holes = 0;
+        let holes = 0, heights = [];
         for (let xi = 0; xi < W; xi++) {
           for (let zi = 0; zi < D; zi++) {
-            let filled = false;
+            let filled = false, h = 0;
             for (let yi = 0; yi < H; yi++) {
               if (sim[yi][zi][xi]) {
                 filled = true;
-                height += (H - yi);
+                h = H - yi;
               } else if (filled) {
                 holes++;
               }
             }
+            heights.push(h);
           }
         }
-        const score = height + holes * 5;
+        const maxH = Math.max(...heights);
+        let bump = 0, idx = 0;
+        for (let xi = 0; xi < W; xi++) {
+          for (let zi = 0; zi < D; zi++, idx++) {
+            if (xi < W-1) bump += Math.abs(heights[idx] - heights[idx+D]);
+            if (zi < D-1) bump += Math.abs(heights[idx] - heights[idx+1]);
+          }
+        }
+        const totalH = heights.reduce((a,b) => a+b, 0);
+        const score = totalH + holes*5 + bump + maxH*10;
         if (score < best.score) {
           best = {score, ori, x, z, y};
         }
@@ -143,7 +189,7 @@ function clearLayers() {
     Array.from({length:D}, () => Array(W).fill(0))
   );
   score += cleared * 100;
-  info.textContent = `Score: ${score}`;
+  if (info) info.textContent = `Score: ${score}`;
 }
 
 function step() {
@@ -175,3 +221,12 @@ function render() {
   for (const c of piece)
     drawCube(px + c[0], py + c[1], pz + c[2], '#ffaa00');
 }
+
+export function setView(newYaw, newPitch, ox = originX, oy = originY) {
+  yaw = newYaw;
+  pitch = newPitch;
+  originX = ox;
+  originY = oy;
+}
+
+export { project, shade };
