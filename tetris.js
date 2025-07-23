@@ -2,7 +2,8 @@
 // projection. Arrow keys rotate the board for a pseudo 3D view.
 import { RX, RY, RZ, matMul, rotateAll, genOrientations } from './tetris_util.js';
 
-const W = 6, D = 6, H = 12, CELL = 20, SPEED = 300;
+const W = 6, D = 6, H = 12, SPEED = 300;
+export const CELL = 20;
 const SHAPES = [
   [[0,0,0],[1,0,0],[2,0,0],[3,0,0]],
   [[0,0,0],[1,0,0],[0,0,1],[1,0,1]],
@@ -17,13 +18,18 @@ let grid = Array.from({length:H}, () =>
 );
 let piece, px, py, pz, orientations, target;
 let score = 0;
-let ctx, originX, originY;
-let yaw = -Math.PI / 4, pitch = Math.PI / 6;
-const info = document.getElementById('info');
+let ctx;
+export let originX = 0, originY = 0;
+export let yaw = -Math.PI / 4, pitch = Math.PI / 6;
+let info;
 
-init();
-spawn();
-render();
+
+if (typeof document !== 'undefined') {
+  init();
+  spawn();
+  render();
+  requestAnimationFrame(loop);
+}
 
 let last = 0;
 function loop(t) {
@@ -37,10 +43,10 @@ function loop(t) {
     render();
   }
 }
-requestAnimationFrame(loop);
 
 function init() {
   const canvas = document.getElementById('c');
+  info = document.getElementById('info');
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
   ctx = canvas.getContext('2d');
@@ -61,14 +67,14 @@ function init() {
 }
 
 function project(x, y, z) {
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cy = Math.cos(yaw), syaw = Math.sin(yaw);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const x1 = cy * x - sy * z;
-  const z1 = sy * x + cy * z;
+  const x1 = cy * x - syaw * z;
+  const z1 = syaw * x + cy * z;
   const y1 = cp * y - sp * z1;
   const sx = x1 * CELL;
-  const sy = -y1 * CELL;
-  return [sx + originX, sy + originY];
+  const screenY = -y1 * CELL;
+  return [sx + originX, screenY + originY];
 }
 
 function shade(color, f) {
@@ -183,7 +189,7 @@ function clearLayers() {
     Array.from({length:D}, () => Array(W).fill(0))
   );
   score += cleared * 100;
-  info.textContent = `Score: ${score}`;
+  if (info) info.textContent = `Score: ${score}`;
 }
 
 function step() {
@@ -215,3 +221,12 @@ function render() {
   for (const c of piece)
     drawCube(px + c[0], py + c[1], pz + c[2], '#ffaa00');
 }
+
+export function setView(newYaw, newPitch, ox = originX, oy = originY) {
+  yaw = newYaw;
+  pitch = newPitch;
+  originX = ox;
+  originY = oy;
+}
+
+export { project, shade };
