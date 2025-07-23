@@ -135,8 +135,19 @@ function computeTarget() {
         while (y >= 0 && canPlace(ori, x, y, z)) y--;
         y++;
         if (y < 0 || !canPlace(ori, x, y, z)) continue;
-        const sim = grid.map(layer => layer.map(row => row.slice()));
+        let sim = grid.map(layer => layer.map(row => row.slice()));
         for (const c of ori) sim[y + c[1]][z + c[2]][x + c[0]] = 1;
+        let cleared = 0;
+        sim = sim.filter(layer => {
+          if (layer.every(row => row.every(v => v))) {
+            cleared++;
+            return false;
+          }
+          return true;
+        });
+        while (sim.length < H) sim.push(
+          Array.from({length:D}, () => Array(W).fill(0))
+        );
         let holes = 0, heights = [];
         for (let xi = 0; xi < W; xi++) {
           for (let zi = 0; zi < D; zi++) {
@@ -161,7 +172,7 @@ function computeTarget() {
           }
         }
         const totalH = heights.reduce((a,b) => a+b, 0);
-        const score = totalH + holes*5 + bump + maxH*10;
+        const score = totalH + holes*5 + bump + maxH*20 - cleared*50;
         if (score < best.score) {
           best = {score, ori, x, z, y};
         }
