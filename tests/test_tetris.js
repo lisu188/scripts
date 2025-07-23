@@ -40,3 +40,8 @@ test('runHeadless plays a full game', () => {
   assert.strictEqual(typeof score, 'number');
   assert.ok(score >= 0);
 });
+
+test('runHeadless executes requested steps', () => {
+  const res = runHeadless(20, true);
+  assert.strictEqual(res.steps, 20);
+});
