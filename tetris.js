@@ -195,7 +195,7 @@ function clearLayers() {
     Array.from({length:D}, () => Array(W).fill(0))
   );
   score += cleared * 100;
-  info.textContent = `Score: ${score}`;
+  if (info) info.textContent = `Score: ${score}`;
 }
 
 function step() {
@@ -228,4 +228,16 @@ function render() {
     drawCube(px + c[0], py + c[1], pz + c[2], '#ffaa00');
 }
 
-export { project, shade };
+function runHeadless(maxSteps = 10000) {
+  grid = Array.from({length:H}, () =>
+    Array.from({length:D}, () => Array(W).fill(0))
+  );
+  score = 0;
+  info = null;
+  spawn();
+  let steps = 0;
+  while (steps < maxSteps && step()) steps++;
+  return score;
+}
+
+export { project, shade, runHeadless };
