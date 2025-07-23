@@ -29,6 +29,7 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `mp3sort.py`
 - `play.py`
 - `plex.py`
+- `run_tetris.py` – start a local server and open the offline 3D Tetris game
 - `spotify.py`
 - `stock.py`
 - `update.py`
