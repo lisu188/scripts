@@ -1,6 +1,6 @@
 // 3D Tetris with 3D-aware autoplayer rendered using a simple
 // projection. Arrow keys rotate the board for a pseudo 3D view.
-import { RX, RY, RZ, matMul, rotateAll, genOrientations } from './tetris_util.js';
+import { genOrientations } from './tetris_util.js';
 
 const W = 6, D = 6, H = 12, SPEED = 300;
 export const CELL = 20;
