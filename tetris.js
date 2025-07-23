@@ -118,7 +118,8 @@ function spawn() {
   piece = SHAPES[Math.random() * SHAPES.length | 0].map(r => r.slice());
   orientations = genOrientations(piece);
   px = Math.floor((W - Math.max(...piece.map(c => c[0])) - 1) / 2);
-  py = H - 1;
+  const maxY = Math.max(...piece.map(c => c[1]));
+  py = H - 1 - maxY;
   pz = Math.floor((D - Math.max(...piece.map(c => c[2])) - 1) / 2);
   computeTarget();
 }
@@ -228,7 +229,7 @@ function render() {
     drawCube(px + c[0], py + c[1], pz + c[2], '#ffaa00');
 }
 
-function runHeadless(maxSteps = 10000) {
+function runHeadless(maxSteps = 10000, detailed = false) {
   grid = Array.from({length:H}, () =>
     Array.from({length:D}, () => Array(W).fill(0))
   );
@@ -237,7 +238,7 @@ function runHeadless(maxSteps = 10000) {
   spawn();
   let steps = 0;
   while (steps < maxSteps && step()) steps++;
-  return score;
+  return detailed ? { score, steps } : score;
 }
 
 export { project, shade, runHeadless };
