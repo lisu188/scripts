@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'assert';
 import { matMul, rotateAll, genOrientations, RX } from '../tetris_util.js';
+import { project, shade, setView, CELL } from '../tetris.js';
 
 test('matMul rotates point', () => {
   const p = [0, 1, 0];
@@ -20,4 +21,16 @@ test('genOrientations returns unique sets', () => {
   const keys = new Set(oris.map(o => o.map(c => c.join(',')).sort().join(';')));
   assert.strictEqual(keys.size, oris.length);
   assert.ok(oris.length > 1);
+});
+
+test('project uses view parameters', () => {
+  setView(0, 0, 0, 0);
+  assert.deepStrictEqual(project(1, 0, 0), [CELL, 0]);
+  setView(Math.PI / 2, 0, 0, 0);
+  const p = project(1, 0, 0);
+  assert.ok(Math.abs(p[0]) < 1e-9 && Math.abs(p[1]) < 1e-9);
+});
+
+test('shade scales color intensity', () => {
+  assert.strictEqual(shade('#808080', 0.5), 'rgb(64,64,64)');
 });
