@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'assert';
 import { matMul, rotateAll, genOrientations, RX } from '../tetris_util.js';
-import { project, shade, setView, CELL } from '../tetris.js';
+import { project, shade, setView, CELL, runHeadless } from '../tetris.js';
 
 test('matMul rotates point', () => {
   const p = [0, 1, 0];
@@ -33,4 +33,10 @@ test('project uses view parameters', () => {
 
 test('shade scales color intensity', () => {
   assert.strictEqual(shade('#808080', 0.5), 'rgb(64,64,64)');
+});
+
+test('runHeadless plays a full game', () => {
+  const score = runHeadless();
+  assert.strictEqual(typeof score, 'number');
+  assert.ok(score >= 0);
 });
