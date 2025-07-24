@@ -63,6 +63,7 @@ export let originX, originY;
 export let yaw = -Math.PI / 4,
   pitch = Math.PI / 6;
 let info;
+let rngFunc = Math.random;
 
 if (typeof document !== "undefined") {
   info = document.getElementById("info");
@@ -159,8 +160,6 @@ function drawCube(x, y, z, color) {
   drawFace([p5, p8, p4, p1], shade(color, 0.8));
   drawFace([p6, p7, p3, p2], shade(color, 0.6));
 }
-
-let rngFunc = Math.random;
 
 function spawn(rng = rngFunc) {
   piece = SHAPES[(rng() * SHAPES.length) | 0].map((r) => r.slice());
