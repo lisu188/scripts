@@ -7,6 +7,12 @@ on:
     paths:
       - speech-recorder/**
       - .github/workflows/build-speech-recorder.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - speech-recorder/**
+      - .github/workflows/build-speech-recorder.yml
   workflow_dispatch:
 
 permissions:
