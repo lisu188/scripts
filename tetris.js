@@ -395,15 +395,15 @@ if (typeof document !== "undefined") {
   info = document.getElementById("info");
   const canvas = document.getElementById("c");
   const resize = () => {
-    canvas.width = innerWidth;
-    canvas.height = innerHeight;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
     originX = canvas.width / 2;
     originY = H * CELL + 40;
   };
   resize();
   ctx = canvas.getContext("2d");
-  addEventListener("resize", resize);
-  addEventListener("keydown", (e) => {
+  window.addEventListener("resize", resize);
+  window.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") yaw -= Math.PI / 12;
     else if (e.key === "ArrowRight") yaw += Math.PI / 12;
     else if (e.key === "ArrowUp")
