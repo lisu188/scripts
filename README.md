@@ -109,6 +109,10 @@ flags. If interrupted after a commit updates `HEAD`, the script first installs t
 matching index and then exits without pushing. This signal handling covers `INT`
 and `TERM`; an uncatchable process termination or storage failure still requires
 normal Git recovery.
+The candidate is converted to a full index, including when the original index
+still uses a shared index after `core.splitIndex` was disabled. All candidate
+writes disable split-index output, so preview filenames/object IDs do not persist
+in new `sharedindex.*` side files. Existing shared-index files are preserved.
 
 Regression tests use disposable repositories and local bare remotes; they never
 back up real home-directory files or contact external backup destinations:

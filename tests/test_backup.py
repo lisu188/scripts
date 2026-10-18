@@ -115,6 +115,67 @@ class BackupTests(unittest.TestCase):
         self.assertNotEqual(self.git("cat-file", "-e", oid, check=False).returncode, 0)
         self.assert_unchanged()
 
+    def test_split_index_with_enabled_config_keeps_shared_files_private(self):
+        self.assert_split_index_isolation(config_enabled=True)
+
+    def test_existing_split_index_with_disabled_config_keeps_shared_files_private(self):
+        self.assert_split_index_isolation(config_enabled=False)
+
+    def assert_split_index_isolation(self, config_enabled):
+        self.git("update-index", "--split-index")
+        self.git("config", "core.splitIndex", str(config_enabled).lower())
+        # Config=false hides the extension from ordinary rev-parse; inspect the
+        # actual on-disk split index with explicit interpretation enabled.
+        shared_path = (
+            self.git("-c", "core.splitIndex=true", "rev-parse", "--shared-index-path")
+            .stdout.strip()
+            .decode()
+        )
+        self.make_changes()
+        original_index = (self.repo / ".git/index").read_bytes()
+
+        def shared_files():
+            return {
+                path.name: path.read_bytes()
+                for path in (self.repo / ".git").glob("sharedindex.*")
+            }
+
+        original_shared = shared_files()
+        self.assertTrue(original_shared)
+        self.assertIn(Path(shared_path).name, original_shared)
+        result = self.backup("--", "selected")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"selected/file with spaces.txt", result.stdout)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+        self.assertEqual(shared_files(), original_shared)
+        self.assert_unchanged()
+
+        hook = self.repo / ".git/hooks/pre-commit"
+        hook.write_bytes(b"#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        result = self.backup("--apply", "--", "selected")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+        self.assertEqual(shared_files(), original_shared)
+        self.assert_unchanged()
+        hook.unlink()
+
+        result = self.backup("--apply", "--", "selected")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(shared_files(), original_shared)
+        active_shared = (
+            self.git("-c", "core.splitIndex=true", "rev-parse", "--shared-index-path")
+            .stdout.strip()
+            .decode()
+        )
+        # A full index under config=true reports an all-zero sentinel path,
+        # rather than an empty string. It must not reference any shared file.
+        self.assertNotIn(Path(active_shared).name, original_shared)
+        self.assertEqual(
+            self.git("diff", "--name-only", self.initial, "HEAD").stdout,
+            b"selected/file with spaces.txt\n",
+        )
+
     def test_sparse_checkout_is_refused_before_staging(self):
         (self.repo / "outside-cone").mkdir()
         selected = self.repo / "outside-cone/tracked.txt"

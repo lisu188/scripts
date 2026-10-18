@@ -150,9 +150,13 @@ if [[ -f "$index" ]]; then
   cp -- "$index" "$candidate"
 else
   rm -f -- "$candidate"
-  GIT_INDEX_FILE="$candidate" git read-tree --empty
+  GIT_INDEX_FILE="$candidate" git -c core.splitIndex=false read-tree --empty
 fi
 export GIT_INDEX_FILE="$candidate"
+# A copied split index still references the real shared-index database even if
+# core.splitIndex was later disabled. Materialize only the owned candidate, then
+# keep every candidate-writing Git command from creating shared side files.
+git -c core.splitIndex=false update-index --no-split-index
 # A missing skip-worktree path may be intentionally unmaterialized. Clearing its
 # flag and adding the parent would otherwise turn that absence into a deletion.
 scope_listing=$(mktemp "${index}.backup-paths.XXXXXXXX")
@@ -178,9 +182,9 @@ fi
 # stat data. NUL-delimited literal paths leave out-of-scope and real-index flags
 # untouched during preview or a failed commit.
 git --literal-pathspecs ls-files --cached -z -- "$@" > "$scope_listing"
-git -c core.ignoreStat=false update-index --no-assume-unchanged -z --stdin < "$scope_listing"
-git -c core.ignoreStat=false update-index --no-skip-worktree -z --stdin < "$scope_listing"
-git -c core.ignoreStat=false --literal-pathspecs add --all -- "$@"
+git -c core.splitIndex=false -c core.ignoreStat=false update-index --no-assume-unchanged -z --stdin < "$scope_listing"
+git -c core.splitIndex=false -c core.ignoreStat=false update-index --no-skip-worktree -z --stdin < "$scope_listing"
+git -c core.splitIndex=false -c core.ignoreStat=false --literal-pathspecs add --all -- "$@"
 printf 'Repository: %q\n' "$repo"
 printf 'Proposed changes (Git quotes unusual filenames):\n'
 git -c core.quotePath=true diff --cached --ignore-submodules=none --name-status --no-renames --no-color
@@ -208,7 +212,7 @@ index_mode=$(stat -c '%a' -- "$mode_source" 2>/dev/null) ||
 head_before=$(git rev-parse --verify HEAD 2>/dev/null || :)
 commit_status=0
 commit_critical=true
-if git commit -m "Backup $timestamp"; then
+if git -c core.splitIndex=false commit -m "Backup $timestamp"; then
   :
 else
   commit_status=$?
