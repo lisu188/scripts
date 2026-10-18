@@ -1,0 +1,263 @@
+"""Exercise backup.sh only against disposable repositories and local remotes."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "backup.sh"
+GIT_BASH = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe"
+BASH = str(GIT_BASH) if os.name == "nt" and GIT_BASH.exists() else shutil.which("bash")
+
+
+@unittest.skipUnless(BASH and shutil.which("git"), "Bash and Git are required")
+class BackupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="backup-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.repo = self.root / "repository with spaces"
+        self.home = self.root / "private home"
+        self.repo.mkdir()
+        self.home.mkdir()
+        (self.home / "private.txt").write_text("must stay outside backup\n")
+        self.env = os.environ.copy()
+        for name in list(self.env):
+            if name.startswith("GIT_"):
+                del self.env[name]
+        self.env.update(
+            HOME=str(self.home),
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_TERMINAL_PROMPT="0",
+        )
+        self.git("init", "-b", "main")
+        self.git("config", "user.name", "Backup Test")
+        self.git("config", "user.email", "backup-test@example.invalid")
+        (self.repo / ".gitignore").write_text("*.secret\n")
+        (self.repo / "tracked.txt").write_text("baseline\n")
+        self.git("add", ".")
+        self.git("commit", "-m", "Initial fixture")
+        self.initial = self.git("rev-parse", "HEAD").stdout.strip()
+
+    def git(self, *args, cwd=None, check=True):
+        return subprocess.run(
+            ["git", *args],
+            cwd=cwd or self.repo,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=check,
+        )
+
+    def backup(self, *args, explicit_repo=True):
+        command = [BASH, "--noprofile", "--norc", SCRIPT.as_posix()]
+        if explicit_repo:
+            command += ["--repo", self.repo.as_posix()]
+        return subprocess.run(
+            [*command, *args],
+            cwd=self.home,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def assert_unchanged(self):
+        self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
+        self.assertFalse((self.repo / ".git/index.lock").exists())
+        self.assertEqual(list((self.repo / ".git").glob("index.backup.*")), [])
+
+    def make_changes(self):
+        (self.repo / "selected").mkdir()
+        (self.repo / "selected/file with spaces.txt").write_text("selected\n")
+        (self.repo / "selected/password.secret").write_text("ignored\n")
+        (self.repo / "outside.txt").write_text("out of scope\n")
+        (self.repo / "tracked.txt").write_text("out of scope modification\n")
+
+    def test_dry_run_previews_without_changing_index_or_committing(self):
+        self.make_changes()
+        result = self.backup("--", "selected")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"selected/file with spaces.txt", result.stdout)
+        self.assertNotIn(b"password.secret", result.stdout)
+        self.assertNotIn(b"outside.txt", result.stdout)
+        self.assertNotIn(b"private.txt", result.stdout)
+        self.assert_unchanged()
+
+    def test_apply_commits_only_selected_paths_and_honors_ignores(self):
+        self.make_changes()
+        result = self.backup("--apply", "--", "selected")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("diff", "--name-only", self.initial, "HEAD").stdout,
+            b"selected/file with spaces.txt\n",
+        )
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
+        self.assertIn(b"tracked.txt", self.git("diff", "--name-only").stdout)
+
+    def test_missing_repo_or_scope_and_subdirectory_root_are_rejected(self):
+        self.assertNotEqual(self.backup("--", ".", explicit_repo=False).returncode, 0)
+        self.assertNotEqual(self.backup("--apply").returncode, 0)
+        (self.repo / "child").mkdir()
+        result = self.backup(
+            "--repo",
+            (self.repo / "child").as_posix(),
+            "--apply",
+            "--",
+            ".",
+            explicit_repo=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assert_unchanged()
+
+    def test_invalid_scope_never_partially_stages_or_commits(self):
+        self.make_changes()
+        for invalid in (
+            "missing",
+            "../private home",
+            "selected/../../private home",
+            ":(top)*",
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertNotEqual(
+                    self.backup("--apply", "--", "selected", invalid).returncode, 0
+                )
+                self.assert_unchanged()
+
+    def test_preexisting_staged_changes_are_preserved_and_rejected(self):
+        self.make_changes()
+        self.git("add", "tracked.txt")
+        before = self.git("diff", "--cached", "--binary").stdout
+        result = self.backup("--apply", "--", "selected")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("diff", "--cached", "--binary").stdout, before)
+        self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
+
+    def test_existing_index_lock_is_preserved(self):
+        self.make_changes()
+        lock = self.repo / ".git/index.lock"
+        lock.write_text("owned by another Git process\n")
+        result = self.backup("--apply", "--", "selected")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(lock.read_text(), "owned by another Git process\n")
+        lock.unlink()
+        self.assert_unchanged()
+
+    def test_failed_commit_leaves_real_index_and_remote_unchanged(self):
+        self.make_changes()
+        remote = self.make_remote()
+        hook = self.repo / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        result = self.backup("--apply", "--push", "backup", "main", "--", "selected")
+        self.assertNotEqual(result.returncode, 0)
+        self.assert_unchanged()
+        self.assertEqual(
+            self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
+        )
+
+    def make_remote(self):
+        remote = self.root / "remote.git"
+        self.git("init", "--bare", remote.as_posix())
+        self.git("remote", "add", "backup", remote.as_posix())
+        self.git("push", "backup", "main")
+        return remote
+
+    def test_push_requires_apply_and_explicit_valid_destination(self):
+        self.make_changes()
+        for args in (
+            ("--push", "backup", "main"),
+            ("--apply", "--push", "missing", "main"),
+            ("--apply", "--push", "", "main"),
+        ):
+            self.assertNotEqual(self.backup(*args, "--", "selected").returncode, 0)
+            self.assert_unchanged()
+        self.make_remote()
+        self.assertNotEqual(
+            self.backup(
+                "--apply", "--push", "backup", "../bad", "--", "selected"
+            ).returncode,
+            0,
+        )
+        self.assert_unchanged()
+
+    def test_push_sends_selected_commit_only_to_explicit_branch(self):
+        self.make_changes()
+        remote = self.make_remote()
+        self.git("tag", "unrequested-tag")
+        self.git("config", "push.followTags", "true")
+        self.git("config", "remote.backup.push", "refs/tags/*:refs/tags/*")
+        result = self.backup(
+            "--apply", "--push", "backup", "backup-copy", "--", "selected"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
+        )
+        self.assertEqual(self.git("tag", "--list", cwd=remote).stdout, b"")
+        self.assertEqual(
+            self.git(
+                "diff", "--name-only", self.initial, "backup-copy", cwd=remote
+            ).stdout,
+            b"selected/file with spaces.txt\n",
+        )
+
+    def test_no_change_does_not_push_existing_local_commits(self):
+        remote = self.make_remote()
+        (self.repo / "local.txt").write_text("local only\n")
+        self.git("add", "local.txt")
+        self.git("commit", "-m", "Must not be pushed by a no-op backup")
+        result = self.backup("--apply", "--push", "backup", "main", "--", "tracked.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
+        )
+
+    def test_scoped_deletion_and_leading_dash_filename(self):
+        (self.repo / "tracked.txt").unlink()
+        (self.repo / "--literal.txt").write_text("literal filename\n")
+        result = self.backup("--apply", "--", "tracked.txt", "--literal.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("diff", "--name-status", self.initial, "HEAD").stdout,
+            b"A\t--literal.txt\nD\ttracked.txt\n",
+        )
+
+    def test_symlink_does_not_include_external_target(self):
+        link = self.repo / "external-link"
+        try:
+            link.symlink_to(self.home / "private.txt")
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+        result = self.backup("--apply", "--", "external-link")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(
+            self.git("ls-tree", "HEAD", "external-link").stdout.startswith(b"120000 ")
+        )
+        self.assertNotIn(
+            b"must stay outside backup", self.git("show", "HEAD:external-link").stdout
+        )
+
+    @unittest.skipIf(os.name == "nt", "Win32 disallows newline and colon filenames")
+    def test_newline_and_pathspec_magic_filenames_are_literal(self):
+        names = ["line\nbreak.txt", ":(top)*"]
+        for name in names:
+            (self.repo / name).write_text("literal\n")
+        (self.repo / "unselected.txt").write_text("not selected\n")
+        result = self.backup("--apply", "--", *names)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            set(
+                self.git(
+                    "diff", "--name-only", "-z", self.initial, "HEAD"
+                ).stdout.split(b"\0")[:-1]
+            ),
+            {name.encode() for name in names},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

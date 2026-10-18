@@ -49,6 +49,52 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `PyNeuro/` – early neural-network experiments.
 - `image_recognition/` – helper scripts for TensorFlow image recognition.
 
+## Scoped Git backups
+
+`backup.sh` requires Bash, Git, the exact repository root, and at least one
+repository-relative path. It previews changes without touching the real Git
+index, creating a commit, or contacting a remote:
+
+```bash
+bash backup.sh --repo /path/to/backup-repo -- Documents Notes "file with spaces.txt"
+```
+
+Review the quoted file list, then explicitly apply the same scope:
+
+```bash
+bash backup.sh --repo /path/to/backup-repo --apply -- Documents Notes
+bash backup.sh --repo /path/to/backup-repo --apply --push origin main -- Documents Notes
+```
+
+`--apply` creates a local timestamped commit. `--push REMOTE BRANCH` requires
+`--apply` and pushes `HEAD` only to that named branch without force or extra tags.
+No changes means no commit and no push. A successful push also sends any earlier
+local commits needed by that branch, so review your branch history first. A push
+failure keeps the local commit for inspection and a deliberate retry with Git.
+
+Paths are literal, including spaces, leading dashes, newlines, and Git pathspec
+syntax. Absolute paths and parent traversal are rejected. Use `-- .` only when
+you intend to include the entire named repository. The script never changes to
+`$HOME`, forces ignored files into Git, or runs garbage collection. Normal Git
+ignore rules apply: already tracked files remain tracked even if a later ignore
+rule matches them. Keep sensitive files untracked and ignored, and inspect the
+preview before applying a backup.
+
+Use a checked-out branch and an index with no pre-existing staged changes. The
+script refuses a subdirectory in `--repo`, Git environment overrides, locked
+indexes, invalid scopes, and invalid push destinations. Candidate changes use a
+temporary index; staging or commit failures leave the real index unchanged and
+do not push. Repository hooks still run normally. Avoid concurrent edits or Git
+operations while reviewing/applying a backup. The script copies symlinks as Git
+symlinks and does not back up their external targets.
+
+Regression tests use disposable repositories and local bare remotes; they never
+back up real home-directory files or contact external backup destinations:
+
+```bash
+python -m pytest -q tests/test_backup.py
+```
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
