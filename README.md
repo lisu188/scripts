@@ -69,7 +69,8 @@ bash backup.sh --repo /path/to/backup-repo --apply --push origin main -- Documen
 ```
 
 `--apply` creates a local timestamped commit. `--push REMOTE BRANCH` requires
-`--apply` and pushes `HEAD` only to that named branch without force or extra tags.
+`--apply` and pushes `HEAD` only to that named branch without force, extra tags or
+recursive submodule pushes, even when Git configuration requests recursion.
 No changes means no commit and no push. A successful push also sends any earlier
 local commits needed by that branch, so review your branch history first. A push
 failure keeps the local commit for inspection and a deliberate retry with Git.

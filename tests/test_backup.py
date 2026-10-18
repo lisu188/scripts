@@ -556,6 +556,57 @@ class BackupTests(unittest.TestCase):
             self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
         )
 
+    def test_push_does_not_recurse_into_a_submodule_remote(self):
+        outer_remote = self.make_remote()
+        child = self.root / "child source"
+        child.mkdir()
+        self.git("init", "-b", "main", cwd=child)
+        self.git("config", "user.name", "Backup Test", cwd=child)
+        self.git("config", "user.email", "backup-test@example.invalid", cwd=child)
+        (child / "tracked.txt").write_bytes(b"original nested content\n")
+        self.git("add", "tracked.txt", cwd=child)
+        self.git("commit", "-m", "Nested baseline", cwd=child)
+        child_remote = self.root / "child remote.git"
+        self.git("init", "--bare", "-b", "main", child_remote.as_posix())
+        self.git("remote", "add", "origin", child_remote.as_posix(), cwd=child)
+        self.git("push", "origin", "main", cwd=child)
+        initial_child = self.git("rev-parse", "HEAD", cwd=child).stdout.strip()
+        self.git(
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "--",
+            child_remote.as_posix(),
+            "nested",
+        )
+        self.git("commit", "-am", "Register nested fixture")
+        self.git("push", "backup", "main")
+        nested = self.repo / "nested"
+        self.git("config", "user.name", "Backup Test", cwd=nested)
+        self.git("config", "user.email", "backup-test@example.invalid", cwd=nested)
+        self.git("remote", "add", "backup", child_remote.as_posix(), cwd=nested)
+        (nested / "tracked.txt").write_bytes(b"nested commit must stay local\n")
+        self.git("commit", "-am", "Unpublished nested content", cwd=nested)
+        unpublished = self.git("rev-parse", "HEAD", cwd=nested).stdout.strip()
+        self.git("config", "push.recurseSubmodules", "on-demand")
+        result = self.backup("--apply", "--push", "backup", "main", "--", "nested")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("rev-parse", "main", cwd=outer_remote).stdout.strip(),
+            self.git("rev-parse", "HEAD").stdout.strip(),
+        )
+        self.assertEqual(
+            self.git("rev-parse", "main", cwd=child_remote).stdout.strip(),
+            initial_child,
+        )
+        self.assertNotEqual(
+            self.git(
+                "cat-file", "-e", unpublished.decode(), cwd=child_remote, check=False
+            ).returncode,
+            0,
+        )
+
     def test_scoped_deletion_and_leading_dash_filename(self):
         (self.repo / "tracked.txt").unlink()
         (self.repo / "--literal.txt").write_text("literal filename\n")

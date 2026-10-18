@@ -219,5 +219,5 @@ commit_critical=false
 ((pending_signal == 0)) || exit "$pending_signal"
 ((commit_status == 0)) || exit "$commit_status"
 if [[ -n "$remote" ]]; then
-  git -c push.followTags=false push --no-follow-tags -- "$remote" "HEAD:refs/heads/$branch"
+  git -c push.followTags=false push --no-follow-tags --recurse-submodules=no -- "$remote" "HEAD:refs/heads/$branch"
 fi
