@@ -168,6 +168,41 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--binary").stdout, before)
         self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
 
+    def test_hidden_staged_gitlink_is_rejected_and_preserved(self):
+        # A gitlink can reference any existing commit; no external submodule is
+        # fetched or inspected. The second fixture commit is a distinct target.
+        self.git(
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            f"160000,{self.initial.decode()},hidden-submodule",
+        )
+        self.git("commit", "-m", "Add fixture gitlink")
+        self.initial = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git(
+            "update-index",
+            "--cacheinfo",
+            f"160000,{self.initial.decode()},hidden-submodule",
+        )
+        self.git("config", "diff.ignoreSubmodules", "all")
+        self.assertEqual(
+            self.git("diff", "--cached", "--quiet", check=False).returncode, 0
+        )
+        before = self.git(
+            "diff", "--cached", "--ignore-submodules=none", "--binary"
+        ).stdout
+        (self.repo / "selected.txt").write_text("selected\n")
+        for options in ((), ("--apply",)):
+            result = self.backup(*options, "--", "selected.txt")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(
+                self.git(
+                    "diff", "--cached", "--ignore-submodules=none", "--binary"
+                ).stdout,
+                before,
+            )
+            self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
+
     def test_existing_index_lock_is_preserved(self):
         self.make_changes()
         lock = self.repo / ".git/index.lock"
@@ -275,7 +310,7 @@ class BackupTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "Win32 disallows newline and colon filenames")
     def test_newline_and_pathspec_magic_filenames_are_literal(self):
-        names = ["line\nbreak.txt", ":(top)*"]
+        names = ["line\nbreak.txt", ":(top)*", "a:b"]
         for name in names:
             (self.repo / name).write_text("literal\n")
         (self.repo / "unselected.txt").write_text("not selected\n")

@@ -55,13 +55,17 @@ for path in "$@"; do
   # Git for Windows also recognizes backslashes as directory separators.
   # On Unix a backslash remains an ordinary, literal filename character.
   case "${OSTYPE:-}" in
-    msys*|cygwin*) checked_path=${path//\\//} ;;
+    msys*|cygwin*)
+      checked_path=${path//\\//}
+      case "$checked_path" in
+        [[:alpha:]]:*) die 'paths must stay relative to the repository root' ;;
+      esac ;;
   esac
   case "$checked_path" in
-    /*|[[:alpha:]]:*|..|../*|*/../*|*/..) die 'paths must stay relative to the repository root' ;;
+    /*|..|../*|*/../*|*/..) die 'paths must stay relative to the repository root' ;;
   esac
 done
-if git diff --cached --quiet --exit-code; then
+if git diff --cached --ignore-submodules=none --quiet --exit-code; then
   :
 else
   status=$?
@@ -90,7 +94,8 @@ if [[ "$apply" == true ]]; then
   (set -o noclobber; : > "$index.lock") 2>/dev/null || die 'the repository index is locked'
   locked=true
   # Check again after taking the lock in case another process just staged files.
-  git diff --cached --quiet --exit-code || die 'the index changed; retry after reviewing it'
+  git diff --cached --ignore-submodules=none --quiet --exit-code ||
+    die 'the index changed; retry after reviewing it'
 fi
 candidate=$(mktemp "${index}.backup.XXXXXXXX")
 if [[ -f "$index" ]]; then
@@ -103,8 +108,8 @@ export GIT_INDEX_FILE="$candidate"
 git --literal-pathspecs add --all -- "$@"
 printf 'Repository: %q\n' "$repo"
 printf 'Proposed changes (Git quotes unusual filenames):\n'
-git -c core.quotePath=true diff --cached --name-status --no-renames --no-color
-if git diff --cached --quiet --exit-code; then
+git -c core.quotePath=true diff --cached --ignore-submodules=none --name-status --no-renames --no-color
+if git diff --cached --ignore-submodules=none --quiet --exit-code; then
   printf 'No changes; nothing committed or pushed.\n'
   exit 0
 else
