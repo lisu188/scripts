@@ -115,6 +115,62 @@ class BackupTests(unittest.TestCase):
         self.assertNotEqual(self.git("cat-file", "-e", oid, check=False).returncode, 0)
         self.assert_unchanged()
 
+    def test_sparse_checkout_is_refused_before_staging(self):
+        (self.repo / "outside-cone").mkdir()
+        selected = self.repo / "outside-cone/tracked.txt"
+        selected.write_bytes(b"original outside-cone fixture\n")
+        self.git("add", "outside-cone/tracked.txt")
+        self.git("commit", "-m", "Track sparse fixture")
+        self.initial = self.git("rev-parse", "HEAD").stdout.strip()
+        remote = self.make_remote()
+        self.git("sparse-checkout", "init", "--cone")
+        self.git("sparse-checkout", "set", "inside-cone")
+        self.assertFalse(selected.exists())
+        selected.parent.mkdir(exist_ok=True)
+        selected.write_bytes(b"materialized changed outside-cone fixture\n")
+        original_index = (self.repo / ".git/index").read_bytes()
+        oid = (
+            self.git("hash-object", "outside-cone/tracked.txt").stdout.strip().decode()
+        )
+        for options in ((), ("--apply", "--push", "backup", "main")):
+            result = self.backup(*options, "--", "outside-cone/tracked.txt")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"sparse-checkout worktrees are not supported", result.stderr)
+            self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+            self.assertNotEqual(
+                self.git("cat-file", "-e", oid, check=False).returncode, 0
+            )
+            self.assert_unchanged()
+            self.assertEqual(
+                self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
+            )
+
+    @unittest.skipIf(os.name == "nt", "Unix permits LF/CR in directory names")
+    def test_repository_line_break_paths_are_refused_before_staging(self):
+        (self.repo / "preview-only.bin").write_bytes(os.urandom(48))
+        oid = self.git("hash-object", "preview-only.bin").stdout.strip().decode()
+        original = self.repo
+        original_index = (self.repo / ".git/index").read_bytes()
+        for newline in ("\n", "\r"):
+            renamed = self.root / f"repository{newline}with line break"
+            original.rename(renamed)
+            self.repo = renamed
+            try:
+                for options in ((), ("--apply",)):
+                    result = self.backup(*options, "--", "preview-only.bin")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(b"paths must not contain LF or CR", result.stderr)
+                    self.assertEqual(
+                        (self.repo / ".git/index").read_bytes(), original_index
+                    )
+                    self.assertNotEqual(
+                        self.git("cat-file", "-e", oid, check=False).returncode, 0
+                    )
+                    self.assert_unchanged()
+            finally:
+                renamed.rename(original)
+                self.repo = original
+
     def test_assume_unchanged_file_is_previewed_and_committed(self):
         self.git("update-index", "--assume-unchanged", "--", "tracked.txt")
         original_index = (self.repo / ".git/index").read_bytes()

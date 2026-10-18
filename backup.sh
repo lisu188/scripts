@@ -13,6 +13,12 @@ EOF
 
 die() { printf 'backup: %s\n' "$*" >&2; exit 1; }
 
+require_single_line_path() {
+  case "$1" in
+    *$'\n'*|*$'\r'*) die 'repository and object directory paths must not contain LF or CR' ;;
+  esac
+}
+
 repo=
 apply=false
 remote=
@@ -39,12 +45,26 @@ for variable in GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE \
   [[ -z "${!variable:-}" ]] || die "unset $variable before running"
 done
 
-cd -- "$repo" || die 'cannot enter the requested repository'
-repo=$(pwd -P)
+require_single_line_path "$repo"
+cd -P -- "$repo" || die 'cannot enter the requested repository'
+repo=$PWD
+require_single_line_path "$repo"
 [[ $(git rev-parse --is-inside-work-tree) == true ]] || die 'not a Git worktree'
 top=$(git rev-parse --show-toplevel)
 top=$(cd -- "$top" && pwd -P)
 [[ "$repo" == "$top" ]] || die '--repo must name the repository root'
+if sparse_checkout=$(git config --bool core.sparseCheckout); then
+  [[ "$sparse_checkout" != true ]] || die 'sparse-checkout worktrees are not supported; use a full checkout'
+else
+  status=$?
+  ((status == 1)) || die 'cannot inspect sparse-checkout configuration'
+fi
+object_directory=$(git rev-parse --git-path objects)
+require_single_line_path "$object_directory"
+cd -P -- "$object_directory" || die 'cannot enter the repository object directory'
+object_directory=$PWD
+require_single_line_path "$object_directory"
+cd -- "$repo" || die 'cannot return to the repository root'
 git symbolic-ref --quiet HEAD >/dev/null || die 'check out a branch before backing up'
 
 require_idle_repository() {
@@ -135,8 +155,7 @@ if [[ "$apply" != true ]]; then
   # git add writes blobs even with a separate index. Keep preview-only objects
   # outside the real object database, while reading existing objects via Git's
   # normal alternates mechanism. Windows Git needs a native path in that file.
-  real_objects=$(git rev-parse --git-path objects)
-  real_objects=$(cd -- "$real_objects" && (pwd -W 2>/dev/null || pwd -P))
+  real_objects=$(cd -- "$object_directory" && (pwd -W 2>/dev/null || pwd -P))
   object_parent=$(cd -- "$(dirname -- "$index")" && pwd -P)
   object_prefix="$object_parent/backup-preview-objects."
   object_scratch=$(mktemp -d "${object_prefix}XXXXXXXX")

@@ -84,8 +84,10 @@ preview before applying a backup.
 
 Use a checked-out branch, an index with no pre-existing staged changes, and no
 merge, cherry-pick, revert, rebase, sequencer or bisect operation in progress. The
-script refuses a subdirectory in `--repo`, locked indexes, invalid scopes and
-invalid push destinations. It also rejects repository/index/object routing
+script refuses a subdirectory in `--repo`, sparse-checkout worktrees, repository
+or object-directory paths containing LF/CR, locked indexes, invalid scopes and
+invalid push destinations. Unusual filenames inside a supported root remain
+literal. It also rejects repository/index/object routing
 overrides: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`,
 `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. Candidate changes
 use a temporary index; staging failures and commits that leave `HEAD` unchanged
