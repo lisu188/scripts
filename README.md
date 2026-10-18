@@ -81,12 +81,16 @@ rule matches them. Keep sensitive files untracked and ignored, and inspect the
 preview before applying a backup.
 
 Use a checked-out branch and an index with no pre-existing staged changes. The
-script refuses a subdirectory in `--repo`, Git environment overrides, locked
-indexes, invalid scopes, and invalid push destinations. Candidate changes use a
-temporary index; staging or commit failures leave the real index unchanged and
-do not push. Repository hooks still run normally. Avoid concurrent edits or Git
-operations while reviewing/applying a backup. The script copies symlinks as Git
-symlinks and does not back up their external targets.
+script refuses a subdirectory in `--repo`, locked indexes, invalid scopes and
+invalid push destinations. It also rejects repository/index/object routing
+overrides: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`,
+`GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. Candidate changes
+use a temporary index; staging or commit failures leave the real index unchanged and
+do not push. Repository configuration and hooks remain trusted: hooks run normally
+and can modify the candidate commit. Review and trust them before using `--apply` or
+`--push`; the explicit scope constrains staging performed by this script. Avoid
+concurrent edits or Git operations while reviewing/applying a backup. The script
+copies symlinks as Git symlinks and does not back up their external targets.
 
 Regression tests use disposable repositories and local bare remotes; they never
 back up real home-directory files or contact external backup destinations:

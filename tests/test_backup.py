@@ -127,6 +127,38 @@ class BackupTests(unittest.TestCase):
                 )
                 self.assert_unchanged()
 
+    @unittest.skipUnless(os.name == "nt", "Windows path separators")
+    def test_windows_absolute_and_backslash_parent_paths_are_rejected(self):
+        self.make_changes()
+        for path in (
+            "..\\private home\\private.txt",
+            "C:relative",
+            "\\\\server\\share",
+        ):
+            with self.subTest(path=path):
+                self.assertNotEqual(self.backup("--apply", "--", path).returncode, 0)
+                self.assert_unchanged()
+
+    def test_repository_routing_environment_overrides_are_rejected(self):
+        self.make_changes()
+        for name in (
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_COMMON_DIR",
+            "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        ):
+            with self.subTest(name=name):
+                self.env[name] = str(self.root / "unintended repository")
+                try:
+                    result = self.backup("--apply", "--", "selected")
+                finally:
+                    del self.env[name]
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(name.encode(), result.stderr)
+                self.assert_unchanged()
+
     def test_preexisting_staged_changes_are_preserved_and_rejected(self):
         self.make_changes()
         self.git("add", "tracked.txt")
@@ -256,6 +288,17 @@ class BackupTests(unittest.TestCase):
                 ).stdout.split(b"\0")[:-1]
             ),
             {name.encode() for name in names},
+        )
+
+    @unittest.skipIf(os.name == "nt", "Unix permits literal backslash filenames")
+    def test_unix_backslash_filename_remains_literal(self):
+        name = "literal\\name.txt"
+        (self.repo / name).write_text("literal\n")
+        result = self.backup("--apply", "--", name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("diff", "--name-only", "-z", self.initial, "HEAD").stdout,
+            name.encode() + b"\0",
         )
 
 

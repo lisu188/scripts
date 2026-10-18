@@ -34,8 +34,10 @@ while (($#)); do
 done
 [[ -n "$repo" && $# -gt 0 ]] || { usage >&2; exit 1; }
 [[ -z "$remote" || "$apply" == true ]] || die '--push requires --apply'
-[[ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_INDEX_FILE:-}" ]] ||
-  die 'unset GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE before running'
+for variable in GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE \
+  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES; do
+  [[ -z "${!variable:-}" ]] || die "unset $variable before running"
+done
 
 cd -- "$repo" || die 'cannot enter the requested repository'
 repo=$(pwd -P)
@@ -49,7 +51,13 @@ git symbolic-ref --quiet HEAD >/dev/null || die 'check out a branch before backi
 # Reject parent traversal even if it would happen to resolve within this root.
 for path in "$@"; do
   [[ -n "$path" ]] || die 'empty paths are not allowed'
-  case "$path" in
+  checked_path=$path
+  # Git for Windows also recognizes backslashes as directory separators.
+  # On Unix a backslash remains an ordinary, literal filename character.
+  case "${OSTYPE:-}" in
+    msys*|cygwin*) checked_path=${path//\\//} ;;
+  esac
+  case "$checked_path" in
     /*|[[:alpha:]]:*|..|../*|*/../*|*/..) die 'paths must stay relative to the repository root' ;;
   esac
 done
