@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -52,10 +53,20 @@ class BackupTests(unittest.TestCase):
             check=check,
         )
 
-    def backup(self, *args, explicit_repo=True):
+    def backup(self, *args, explicit_repo=True, restrictive_umask=False):
         command = [BASH, "--noprofile", "--norc", SCRIPT.as_posix()]
         if explicit_repo:
             command += ["--repo", self.repo.as_posix()]
+        if restrictive_umask:
+            command = [
+                BASH,
+                "--noprofile",
+                "--norc",
+                "-c",
+                'umask 077; exec "$@"',
+                "backup-mode-test",
+                *command,
+            ]
         return subprocess.run(
             [*command, *args],
             cwd=self.home,
@@ -97,6 +108,32 @@ class BackupTests(unittest.TestCase):
         )
         self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
         self.assertIn(b"tracked.txt", self.git("diff", "--name-only").stdout)
+
+    @unittest.skipIf(os.name == "nt", "Unix shared repository file permissions")
+    def test_existing_shared_index_mode_survives_restrictive_umask(self):
+        self.git("init", "--shared=group")
+        index = self.repo / ".git/index"
+        index.chmod(0o660)
+        (self.repo / "tracked.txt").write_text("selected change\n")
+        result = self.backup("--apply", "--", "tracked.txt", restrictive_umask=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(stat.S_IMODE(index.stat().st_mode), 0o660)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
+
+    @unittest.skipIf(os.name == "nt", "Unix shared repository file permissions")
+    def test_first_shared_index_uses_git_mode_under_restrictive_umask(self):
+        self.repo = self.root / "unborn shared repository"
+        self.repo.mkdir()
+        self.git("init", "--shared=group", "-b", "main")
+        self.git("config", "user.name", "Backup Test")
+        self.git("config", "user.email", "backup-test@example.invalid")
+        index = self.repo / ".git/index"
+        self.assertFalse(index.exists())
+        (self.repo / "selected.txt").write_text("first backup\n")
+        result = self.backup("--apply", "--", "selected.txt", restrictive_umask=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(stat.S_IMODE(index.stat().st_mode), 0o660)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
 
     def test_missing_repo_or_scope_and_subdirectory_root_are_rejected(self):
         self.assertNotEqual(self.backup("--", ".", explicit_repo=False).returncode, 0)

@@ -122,7 +122,14 @@ if [[ "$apply" != true ]]; then
 fi
 timestamp=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
 git commit -m "Backup $timestamp"
-cp -- "$candidate" "$index.lock"
+# A shell-created lock follows umask rather than Git's shared-repository mode.
+# Preserve an existing index's mode, or Git's candidate mode on the first commit.
+if [[ -f "$index" ]]; then
+  cp -p -- "$index" "$index.lock"
+else
+  cp -p -- "$candidate" "$index.lock"
+fi
+cat -- "$candidate" > "$index.lock"
 mv -f -- "$index.lock" "$index"
 locked=false
 unset GIT_INDEX_FILE
