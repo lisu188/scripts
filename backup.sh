@@ -90,14 +90,30 @@ fi
 
 index=$(git rev-parse --git-path index)
 candidate=
+object_scratch=
+object_prefix=
 locked=false
+commit_critical=false
+pending_signal=0
 cleanup() {
   [[ -z "$candidate" ]] || rm -f -- "$candidate" "$candidate.lock"
   [[ "$locked" != true ]] || rm -f -- "$index.lock"
+  if [[ -n "$object_scratch" ]]; then
+    [[ -n "$object_prefix" && "$object_scratch" == "$object_prefix"* && ! -L "$object_scratch" ]] ||
+      die 'refusing unexpected preview-object cleanup path'
+    rm -rf -- "$object_scratch"
+  fi
+}
+handle_signal() {
+  if [[ "$commit_critical" == true ]]; then
+    pending_signal=$1
+  else
+    exit "$1"
+  fi
 }
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'handle_signal 130' INT
+trap 'handle_signal 143' TERM
 if [[ "$apply" == true ]]; then
   # Hold the normal index lock while preparing and committing a separate index.
   # A staging/commit failure leaves the user's real index untouched.
@@ -115,7 +131,25 @@ else
   GIT_INDEX_FILE="$candidate" git read-tree --empty
 fi
 export GIT_INDEX_FILE="$candidate"
-git --literal-pathspecs add --all -- "$@"
+if [[ "$apply" != true ]]; then
+  # git add writes blobs even with a separate index. Keep preview-only objects
+  # outside the real object database, while reading existing objects via Git's
+  # normal alternates mechanism. Windows Git needs a native path in that file.
+  real_objects=$(git rev-parse --git-path objects)
+  real_objects=$(cd -- "$real_objects" && (pwd -W 2>/dev/null || pwd -P))
+  object_parent=$(cd -- "$(dirname -- "$index")" && pwd -P)
+  object_prefix="$object_parent/backup-preview-objects."
+  object_scratch=$(mktemp -d "${object_prefix}XXXXXXXX")
+  mkdir -- "$object_scratch/info"
+  printf '%s\n' "$real_objects" > "$object_scratch/info/alternates"
+  export GIT_OBJECT_DIRECTORY="$object_scratch"
+fi
+# Selected tracked files must be read even if Git normally trusts their cached
+# stat data. NUL-delimited literal paths leave out-of-scope and real-index flags
+# untouched during preview or a failed commit.
+git --literal-pathspecs ls-files --cached -z -- "$@" |
+  git -c core.ignoreStat=false update-index --no-assume-unchanged -z --stdin
+git -c core.ignoreStat=false --literal-pathspecs add --all -- "$@"
 printf 'Repository: %q\n' "$repo"
 printf 'Proposed changes (Git quotes unusual filenames):\n'
 git -c core.quotePath=true diff --cached --ignore-submodules=none --name-status --no-renames --no-color
@@ -140,12 +174,31 @@ index_mode=$(stat -c '%a' -- "$mode_source" 2>/dev/null) ||
   index_mode=$(stat -f '%Lp' "$mode_source" 2>/dev/null) ||
   die 'cannot read index permissions with GNU or BSD stat'
 [[ "$index_mode" =~ ^[0-7]{1,4}$ ]] || die 'unexpected index permission format'
-git commit -m "Backup $timestamp"
+head_before=$(git rev-parse --verify HEAD 2>/dev/null || :)
+commit_status=0
+commit_critical=true
+if git commit -m "Backup $timestamp"; then
+  :
+else
+  commit_status=$?
+  head_after=$(git rev-parse --verify HEAD 2>/dev/null || :)
+  if [[ "$head_before" == "$head_after" ]]; then
+    commit_critical=false
+    ((pending_signal == 0)) || exit "$pending_signal"
+    exit "$commit_status"
+  fi
+  # A signal can terminate Git after it updates HEAD (for example while a
+  # post-commit hook runs). Reconcile its candidate index before returning an
+  # error, and do not push a partially interrupted invocation.
+fi
 cat -- "$candidate" > "$index.lock"
 chmod "$index_mode" "$index.lock"
 mv -f -- "$index.lock" "$index"
 locked=false
 unset GIT_INDEX_FILE
+commit_critical=false
+((pending_signal == 0)) || exit "$pending_signal"
+((commit_status == 0)) || exit "$commit_status"
 if [[ -n "$remote" ]]; then
   git -c push.followTags=false push --no-follow-tags -- "$remote" "HEAD:refs/heads/$branch"
 fi

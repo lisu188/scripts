@@ -53,8 +53,9 @@ system maintenance.  A few subdirectories hold more focused experiments.
 
 `backup.sh` requires Bash, Git, GNU or BSD/macOS `stat`, the exact repository
 root, and at least one
-repository-relative path. It previews changes without touching the real Git
-index, creating a commit, or contacting a remote:
+repository-relative path. It previews changes without changing the real Git
+index or object database, creating a commit, or contacting a remote. Preview
+objects are kept in an owned temporary directory and removed on exit:
 
 ```bash
 bash backup.sh --repo /path/to/backup-repo -- Documents Notes "file with spaces.txt"
@@ -87,14 +88,21 @@ script refuses a subdirectory in `--repo`, locked indexes, invalid scopes and
 invalid push destinations. It also rejects repository/index/object routing
 overrides: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`,
 `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. Candidate changes
-use a temporary index; staging or commit failures leave the real index unchanged and
-do not push. Repository configuration and hooks remain trusted: hooks run normally
-and can modify the candidate commit. Review and trust them before using `--apply` or
+use a temporary index; staging failures and commits that leave `HEAD` unchanged
+preserve the real index and do not push. Repository configuration and hooks remain
+trusted: hooks run normally and can modify the candidate commit. Review and trust
+them before using `--apply` or
 `--push`; the explicit scope constrains staging performed by this script. Avoid
 concurrent edits or Git operations while reviewing/applying a backup. The script
 copies symlinks as Git symlinks and does not back up their external targets.
 Index replacement preserves the original Unix mode, including a read-only index
 and shared-group permissions under a restrictive umask.
+Selected tracked files are refreshed even when marked assume-unchanged or when
+`core.ignoreStat` is enabled; preview and failed commits retain the original index
+flags. If interrupted after a commit updates `HEAD`, the script first installs the
+matching index and then exits without pushing. This signal handling covers `INT`
+and `TERM`; an uncatchable process termination or storage failure still requires
+normal Git recovery.
 
 Regression tests use disposable repositories and local bare remotes; they never
 back up real home-directory files or contact external backup destinations:

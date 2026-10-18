@@ -3,9 +3,11 @@
 import os
 from pathlib import Path
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "backup.sh"
@@ -53,7 +55,7 @@ class BackupTests(unittest.TestCase):
             check=check,
         )
 
-    def backup(self, *args, explicit_repo=True, restrictive_umask=False):
+    def backup(self, *args, explicit_repo=True, restrictive_umask=False, start=False):
         command = [BASH, "--noprofile", "--norc", SCRIPT.as_posix()]
         if explicit_repo:
             command += ["--repo", self.repo.as_posix()]
@@ -67,7 +69,8 @@ class BackupTests(unittest.TestCase):
                 "backup-mode-test",
                 *command,
             ]
-        return subprocess.run(
+        run = subprocess.Popen if start else subprocess.run
+        return run(
             [*command, *args],
             cwd=self.home,
             env=self.env,
@@ -80,6 +83,9 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
         self.assertFalse((self.repo / ".git/index.lock").exists())
         self.assertEqual(list((self.repo / ".git").glob("index.backup.*")), [])
+        self.assertEqual(
+            list((self.repo / ".git").glob("backup-preview-objects.*")), []
+        )
 
     def make_changes(self):
         (self.repo / "selected").mkdir()
@@ -97,6 +103,123 @@ class BackupTests(unittest.TestCase):
         self.assertNotIn(b"outside.txt", result.stdout)
         self.assertNotIn(b"private.txt", result.stdout)
         self.assert_unchanged()
+
+    def test_declined_preview_does_not_persist_file_contents_as_git_objects(self):
+        selected = self.repo / "preview-only.bin"
+        selected.write_bytes(b"PREVIEW_ONLY_FIXTURE_" + os.urandom(48))
+        oid = self.git("hash-object", "preview-only.bin").stdout.strip().decode()
+        self.assertNotEqual(self.git("cat-file", "-e", oid, check=False).returncode, 0)
+        result = self.backup("--", "preview-only.bin")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"preview-only.bin", result.stdout)
+        self.assertNotEqual(self.git("cat-file", "-e", oid, check=False).returncode, 0)
+        self.assert_unchanged()
+
+    def test_assume_unchanged_file_is_previewed_and_committed(self):
+        self.git("update-index", "--assume-unchanged", "--", "tracked.txt")
+        original_index = (self.repo / ".git/index").read_bytes()
+        (self.repo / "tracked.txt").write_bytes(b"selected changed bytes\n")
+        result = self.backup("--", "tracked.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"tracked.txt", result.stdout)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+        result = self.backup("--apply", "--", "tracked.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("show", "HEAD:tracked.txt").stdout, b"selected changed bytes\n"
+        )
+
+    def test_ignore_stat_does_not_omit_selected_changes(self):
+        self.git("config", "core.ignoreStat", "true")
+        self.git("update-index", "--assume-unchanged", "--", "tracked.txt")
+        (self.repo / "tracked.txt").write_bytes(b"selected ignoreStat change\n")
+        result = self.backup("--apply", "--", "tracked.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("show", "HEAD:tracked.txt").stdout, b"selected ignoreStat change\n"
+        )
+
+    def test_failed_commit_preserves_real_assume_unchanged_flags(self):
+        self.git("update-index", "--assume-unchanged", "--", "tracked.txt")
+        original_index = (self.repo / ".git/index").read_bytes()
+        (self.repo / "tracked.txt").write_text("selected change with failing hook\n")
+        hook = self.repo / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        result = self.backup("--apply", "--", "tracked.txt")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+
+    @unittest.skipIf(os.name == "nt", "Unix newline and colon filenames")
+    def test_assume_unchanged_paths_use_literal_nul_delimited_names(self):
+        names = ["tracked with spaces.txt", "line\nbreak.txt", ":(top)*"]
+        for name in names:
+            (self.repo / name).write_text("before\n")
+        self.git("--literal-pathspecs", "add", "--", *names)
+        self.git("commit", "-m", "Add literal tracked fixtures")
+        before = self.git("rev-parse", "HEAD").stdout.strip().decode()
+        self.git("update-index", "--assume-unchanged", "--", *names)
+        for name in names:
+            (self.repo / name).write_text("after\n")
+        result = self.backup("--apply", "--", *names)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            set(
+                self.git("diff", "--name-only", "-z", before, "HEAD").stdout.split(
+                    b"\0"
+                )[:-1]
+            ),
+            {name.encode() for name in names},
+        )
+
+    @unittest.skipIf(os.name == "nt", "POSIX signal delivery to the Bash process")
+    def test_term_after_head_update_reconciles_index_and_does_not_push(self):
+        remote = self.make_remote()
+        self.make_changes()
+        ready = self.root / "post-commit.ready"
+        release = self.root / "post-commit.release"
+        self.env["BACKUP_TEST_HOOK_READY"] = str(ready)
+        self.env["BACKUP_TEST_HOOK_RELEASE"] = str(release)
+        hook = self.repo / ".git/hooks/post-commit"
+        hook.write_text(
+            '#!/bin/sh\nprintf ready > "$BACKUP_TEST_HOOK_READY"\n'
+            'while [ ! -f "$BACKUP_TEST_HOOK_RELEASE" ]; do sleep 0.01; done\n'
+        )
+        hook.chmod(0o755)
+        process = self.backup(
+            "--apply", "--push", "backup", "main", "--", "selected", start=True
+        )
+        try:
+            deadline = time.monotonic() + 10
+            while (
+                not ready.exists()
+                and process.poll() is None
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.01)
+            self.assertTrue(
+                ready.exists(),
+                "post-commit hook did not reach its deterministic barrier",
+            )
+            self.assertNotEqual(
+                self.git("rev-parse", "HEAD").stdout.strip(), self.initial
+            )
+            os.kill(process.pid, signal.SIGTERM)
+            release.touch()
+            stdout, stderr = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 143, stdout + stderr)
+            self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
+            self.assertEqual(
+                self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
+            )
+            self.assertFalse((self.repo / ".git/index.lock").exists())
+            self.assertEqual(list((self.repo / ".git").glob("index.backup.*")), [])
+        finally:
+            release.touch()
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=10)
 
     def test_apply_commits_only_selected_paths_and_honors_ignores(self):
         self.make_changes()
