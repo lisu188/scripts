@@ -47,6 +47,16 @@ top=$(cd -- "$top" && pwd -P)
 [[ "$repo" == "$top" ]] || die '--repo must name the repository root'
 git symbolic-ref --quiet HEAD >/dev/null || die 'check out a branch before backing up'
 
+require_idle_repository() {
+  local state state_path
+  for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD REBASE_HEAD \
+    rebase-merge rebase-apply sequencer BISECT_LOG; do
+    state_path=$(git rev-parse --git-path "$state")
+    [[ ! -e "$state_path" ]] || die "finish or abort the in-progress Git operation ($state) first"
+  done
+}
+require_idle_repository
+
 # Literal pathspecs prevent a filename such as ":(top)*" expanding the scope.
 # Reject parent traversal even if it would happen to resolve within this root.
 for path in "$@"; do
@@ -121,15 +131,18 @@ if [[ "$apply" != true ]]; then
   exit 0
 fi
 timestamp=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
+require_idle_repository
+# GNU and BSD/macOS stat use different format options. Capture the original
+# mode before committing; keep the owned lock writable until its bytes are set.
+mode_source=$candidate
+[[ ! -f "$index" ]] || mode_source=$index
+index_mode=$(stat -c '%a' -- "$mode_source" 2>/dev/null) ||
+  index_mode=$(stat -f '%Lp' "$mode_source" 2>/dev/null) ||
+  die 'cannot read index permissions with GNU or BSD stat'
+[[ "$index_mode" =~ ^[0-7]{1,4}$ ]] || die 'unexpected index permission format'
 git commit -m "Backup $timestamp"
-# A shell-created lock follows umask rather than Git's shared-repository mode.
-# Preserve an existing index's mode, or Git's candidate mode on the first commit.
-if [[ -f "$index" ]]; then
-  cp -p -- "$index" "$index.lock"
-else
-  cp -p -- "$candidate" "$index.lock"
-fi
 cat -- "$candidate" > "$index.lock"
+chmod "$index_mode" "$index.lock"
 mv -f -- "$index.lock" "$index"
 locked=false
 unset GIT_INDEX_FILE

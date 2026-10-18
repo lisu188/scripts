@@ -51,7 +51,8 @@ system maintenance.  A few subdirectories hold more focused experiments.
 
 ## Scoped Git backups
 
-`backup.sh` requires Bash, Git, the exact repository root, and at least one
+`backup.sh` requires Bash, Git, GNU or BSD/macOS `stat`, the exact repository
+root, and at least one
 repository-relative path. It previews changes without touching the real Git
 index, creating a commit, or contacting a remote:
 
@@ -80,7 +81,8 @@ ignore rules apply: already tracked files remain tracked even if a later ignore
 rule matches them. Keep sensitive files untracked and ignored, and inspect the
 preview before applying a backup.
 
-Use a checked-out branch and an index with no pre-existing staged changes. The
+Use a checked-out branch, an index with no pre-existing staged changes, and no
+merge, cherry-pick, revert, rebase, sequencer or bisect operation in progress. The
 script refuses a subdirectory in `--repo`, locked indexes, invalid scopes and
 invalid push destinations. It also rejects repository/index/object routing
 overrides: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`,
@@ -91,6 +93,8 @@ and can modify the candidate commit. Review and trust them before using `--apply
 `--push`; the explicit scope constrains staging performed by this script. Avoid
 concurrent edits or Git operations while reviewing/applying a backup. The script
 copies symlinks as Git symlinks and does not back up their external targets.
+Index replacement preserves the original Unix mode, including a read-only index
+and shared-group permissions under a restrictive umask.
 
 Regression tests use disposable repositories and local bare remotes; they never
 back up real home-directory files or contact external backup destinations:

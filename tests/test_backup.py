@@ -135,6 +135,63 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(index.stat().st_mode), 0o660)
         self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
 
+    @unittest.skipIf(os.name == "nt", "Unix read-only index permissions")
+    def test_read_only_index_is_populated_before_restoring_its_mode(self):
+        index = self.repo / ".git/index"
+        index.chmod(0o400)
+        (self.repo / "tracked.txt").write_text("selected change\n")
+        result = self.backup("--apply", "--", "tracked.txt", restrictive_umask=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(stat.S_IMODE(index.stat().st_mode), 0o400)
+        self.assertNotEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
+
+    def test_clean_index_merge_is_not_completed_or_pushed(self):
+        remote = self.make_remote()
+        self.git("checkout", "-b", "unrelated-history")
+        (self.repo / "unrelated.txt").write_text("unrelated ancestry\n")
+        self.git("add", "unrelated.txt")
+        self.git("commit", "-m", "Unrelated branch change")
+        self.git("checkout", "main")
+        self.git("merge", "--strategy=ours", "--no-commit", "unrelated-history")
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
+        self.make_changes()
+        result = self.backup("--apply", "--push", "backup", "main", "--", "selected")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"MERGE_HEAD", result.stderr)
+        self.assert_unchanged()
+        self.assertEqual(
+            self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
+        )
+
+    def test_other_in_progress_commit_operations_are_refused(self):
+        self.make_changes()
+        for name in (
+            "CHERRY_PICK_HEAD",
+            "REVERT_HEAD",
+            "REBASE_HEAD",
+            "rebase-merge",
+            "rebase-apply",
+            "sequencer",
+            "BISECT_LOG",
+        ):
+            with self.subTest(operation=name):
+                path = self.repo / ".git" / name
+                if name in ("rebase-merge", "rebase-apply", "sequencer"):
+                    path.mkdir()
+                else:
+                    path.write_bytes(self.initial + b"\n")
+                try:
+                    result = self.backup("--apply", "--", "selected")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(name.encode(), result.stderr)
+                    self.assert_unchanged()
+                finally:
+                    if path.is_dir():
+                        path.rmdir()
+                    else:
+                        path.unlink()
+
     def test_missing_repo_or_scope_and_subdirectory_root_are_rejected(self):
         self.assertNotEqual(self.backup("--", ".", explicit_repo=False).returncode, 0)
         self.assertNotEqual(self.backup("--apply").returncode, 0)
