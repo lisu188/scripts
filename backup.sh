@@ -110,6 +110,7 @@ fi
 
 index=$(git rev-parse --git-path index)
 candidate=
+scope_listing=
 object_scratch=
 object_prefix=
 locked=false
@@ -117,6 +118,7 @@ commit_critical=false
 pending_signal=0
 cleanup() {
   [[ -z "$candidate" ]] || rm -f -- "$candidate" "$candidate.lock"
+  [[ -z "$scope_listing" ]] || rm -f -- "$scope_listing"
   [[ "$locked" != true ]] || rm -f -- "$index.lock"
   if [[ -n "$object_scratch" ]]; then
     [[ -n "$object_prefix" && "$object_scratch" == "$object_prefix"* && ! -L "$object_scratch" ]] ||
@@ -151,6 +153,15 @@ else
   GIT_INDEX_FILE="$candidate" git read-tree --empty
 fi
 export GIT_INDEX_FILE="$candidate"
+# A missing skip-worktree path may be intentionally unmaterialized. Clearing its
+# flag and adding the parent would otherwise turn that absence into a deletion.
+scope_listing=$(mktemp "${index}.backup-paths.XXXXXXXX")
+git --literal-pathspecs ls-files --cached -t -z -- "$@" > "$scope_listing"
+while IFS= read -r -d '' entry; do
+  if [[ "$entry" == 'S '* && ! -e "${entry:2}" && ! -L "${entry:2}" ]]; then
+    die 'selected skip-worktree paths must be materialized before backing up'
+  fi
+done < "$scope_listing"
 if [[ "$apply" != true ]]; then
   # git add writes blobs even with a separate index. Keep preview-only objects
   # outside the real object database, while reading existing objects via Git's
@@ -166,8 +177,9 @@ fi
 # Selected tracked files must be read even if Git normally trusts their cached
 # stat data. NUL-delimited literal paths leave out-of-scope and real-index flags
 # untouched during preview or a failed commit.
-git --literal-pathspecs ls-files --cached -z -- "$@" |
-  git -c core.ignoreStat=false update-index --no-assume-unchanged -z --stdin
+git --literal-pathspecs ls-files --cached -z -- "$@" > "$scope_listing"
+git -c core.ignoreStat=false update-index --no-assume-unchanged -z --stdin < "$scope_listing"
+git -c core.ignoreStat=false update-index --no-skip-worktree -z --stdin < "$scope_listing"
 git -c core.ignoreStat=false --literal-pathspecs add --all -- "$@"
 printf 'Repository: %q\n' "$repo"
 printf 'Proposed changes (Git quotes unusual filenames):\n'

@@ -82,7 +82,7 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
         self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, b"")
         self.assertFalse((self.repo / ".git/index.lock").exists())
-        self.assertEqual(list((self.repo / ".git").glob("index.backup.*")), [])
+        self.assertEqual(list((self.repo / ".git").glob("index.backup*")), [])
         self.assertEqual(
             list((self.repo / ".git").glob("backup-preview-objects.*")), []
         )
@@ -195,6 +195,94 @@ class BackupTests(unittest.TestCase):
             self.git("show", "HEAD:tracked.txt").stdout, b"selected ignoreStat change\n"
         )
 
+    def test_materialized_skip_worktree_preserves_real_flags_until_commit(self):
+        self.assert_materialized_skipped_file(assume_unchanged=False)
+
+    def test_materialized_file_with_both_git_flags_is_committed(self):
+        self.assert_materialized_skipped_file(assume_unchanged=True)
+
+    def assert_materialized_skipped_file(self, assume_unchanged):
+        self.git("update-index", "--skip-worktree", "--", "tracked.txt")
+        if assume_unchanged:
+            self.git("update-index", "--assume-unchanged", "--", "tracked.txt")
+            self.assertTrue(
+                self.git("ls-files", "-v", "--", "tracked.txt").stdout.startswith(b"s ")
+            )
+        # The script uses -t, whose skip tag stays uppercase with either flag.
+        self.assertTrue(
+            self.git("ls-files", "-t", "--", "tracked.txt").stdout.startswith(b"S ")
+        )
+        original_index = (self.repo / ".git/index").read_bytes()
+        (self.repo / "tracked.txt").write_bytes(b"changed materialized skipped file\n")
+        result = self.backup("--", "tracked.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"tracked.txt", result.stdout)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+        self.assert_unchanged()
+        hook = self.repo / ".git/hooks/pre-commit"
+        hook.write_bytes(b"#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        result = self.backup("--apply", "--", "tracked.txt")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+        self.assert_unchanged()
+        hook.unlink()
+        result = self.backup("--apply", "--", "tracked.txt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("show", "HEAD:tracked.txt").stdout,
+            b"changed materialized skipped file\n",
+        )
+
+    def test_absent_skipped_file_in_selected_directory_is_not_deleted(self):
+        self.assert_absent_skipped_file(assume_unchanged=False)
+
+    def test_absent_file_with_both_git_flags_is_not_deleted(self):
+        self.assert_absent_skipped_file(assume_unchanged=True)
+
+    def assert_absent_skipped_file(self, assume_unchanged):
+        (self.repo / "selected").mkdir()
+        absent = self.repo / "selected/unmaterialized.txt"
+        absent.write_bytes(b"tracked bytes must not be deleted\n")
+        (self.repo / "selected/materialized.txt").write_bytes(b"before\n")
+        self.git("add", "selected")
+        self.git("commit", "-m", "Track materialization fixture")
+        self.initial = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("config", "core.sparseCheckout", "false")
+        self.git("update-index", "--skip-worktree", "--", "selected/unmaterialized.txt")
+        if assume_unchanged:
+            self.git(
+                "update-index",
+                "--assume-unchanged",
+                "--",
+                "selected/unmaterialized.txt",
+            )
+            self.assertTrue(
+                self.git(
+                    "ls-files", "-v", "--", "selected/unmaterialized.txt"
+                ).stdout.startswith(b"s ")
+            )
+        self.assertTrue(
+            self.git(
+                "ls-files", "-t", "--", "selected/unmaterialized.txt"
+            ).stdout.startswith(b"S ")
+        )
+        absent.unlink()
+        (self.repo / "selected/materialized.txt").write_bytes(
+            b"changed selected content\n"
+        )
+        original_index = (self.repo / ".git/index").read_bytes()
+        for options in ((), ("--apply",)):
+            result = self.backup(*options, "--", "selected")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"skip-worktree paths must be materialized", result.stderr)
+            self.assertEqual((self.repo / ".git/index").read_bytes(), original_index)
+            self.assert_unchanged()
+            self.assertEqual(
+                self.git("show", "HEAD:selected/unmaterialized.txt").stdout,
+                b"tracked bytes must not be deleted\n",
+            )
+
     def test_failed_commit_preserves_real_assume_unchanged_flags(self):
         self.git("update-index", "--assume-unchanged", "--", "tracked.txt")
         original_index = (self.repo / ".git/index").read_bytes()
@@ -270,7 +358,7 @@ class BackupTests(unittest.TestCase):
                 self.git("rev-parse", "main", cwd=remote).stdout.strip(), self.initial
             )
             self.assertFalse((self.repo / ".git/index.lock").exists())
-            self.assertEqual(list((self.repo / ".git").glob("index.backup.*")), [])
+            self.assertEqual(list((self.repo / ".git").glob("index.backup*")), [])
         finally:
             release.touch()
             if process.poll() is None:

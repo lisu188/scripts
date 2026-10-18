@@ -100,8 +100,11 @@ concurrent edits or Git operations while reviewing/applying a backup. The script
 copies symlinks as Git symlinks and does not back up their external targets.
 Index replacement preserves the original Unix mode, including a read-only index
 and shared-group permissions under a restrictive umask.
-Selected tracked files are refreshed even when marked assume-unchanged or when
-`core.ignoreStat` is enabled; preview and failed commits retain the original index
+Selected tracked files are refreshed even when marked assume-unchanged,
+materialized skip-worktree or when `core.ignoreStat` is enabled. An absent selected
+skip-worktree path is refused so an intentionally unmaterialized file cannot
+become a deletion; materialize it or explicitly clear its flag in Git first.
+Preview and failed commits retain the original index
 flags. If interrupted after a commit updates `HEAD`, the script first installs the
 matching index and then exits without pushing. This signal handling covers `INT`
 and `TERM`; an uncatchable process termination or storage failure still requires
