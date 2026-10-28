@@ -1,4 +1,5 @@
 import base64
+import io
 import os
 import stat
 import subprocess
@@ -10,7 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from directory_cipher import _extract_archive, decrypt_directory, encrypt_directory
+from directory_cipher import _extract_archive, decode_directory, encode_directory
 
 
 def test_round_trip_nested_unicode_binary_and_empty_directories(tmp_path):
@@ -19,12 +20,15 @@ def test_round_trip_nested_unicode_binary_and_empty_directories(tmp_path):
     (source / ".hidden").write_text("hidden", encoding="utf-8")
     (source / "nested" / "zażółć.txt").write_text("żółw 🐢", encoding="utf-8")
     (source / "binary.bin").write_bytes(os.urandom(1024 * 1024 + 137))
-    encrypted = tmp_path / "backup.b64"
+    encoded = tmp_path / "backup.b64"
     restored = tmp_path / "restored"
 
-    encrypt_directory(source, encrypted, "correct horse battery staple")
-    assert encrypted.read_bytes().startswith(b"RElSQjY0")
-    decrypt_directory(encrypted, restored, "correct horse battery staple")
+    encode_directory(source, encoded)
+    decoded = base64.b64decode(encoded.read_bytes())
+    assert decoded.startswith(b"PK\x03\x04")
+    with zipfile.ZipFile(io.BytesIO(decoded)) as archive:
+        assert archive.read("nested/zażółć.txt") == "żółw 🐢".encode()
+    decode_directory(encoded, restored)
 
     assert (restored / "nested" / "empty").is_dir()
     assert (restored / ".hidden").read_text(encoding="utf-8") == "hidden"
@@ -37,68 +41,61 @@ def test_round_trip_nested_unicode_binary_and_empty_directories(tmp_path):
 def test_empty_directory(tmp_path):
     source = tmp_path / "empty"
     source.mkdir()
-    encrypted = tmp_path / "empty.b64"
+    encoded = tmp_path / "empty.b64"
     restored = tmp_path / "empty-restored"
-    encrypt_directory(source, encrypted, "password")
-    decrypt_directory(encrypted, restored, "password")
+    encode_directory(source, encoded)
+    decode_directory(encoded, restored)
     assert restored.is_dir()
     assert list(restored.iterdir()) == []
 
 
-def test_wrong_password_cannot_create_output(tmp_path):
+def test_existing_encoded_output_is_not_overwritten(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
-    (source / "private.txt").write_text("private")
-    encrypted = tmp_path / "protected.b64"
-    encrypt_directory(source, encrypted, "right")
-    target = tmp_path / "restored"
-    with pytest.raises(ValueError, match="Wrong password"):
-        decrypt_directory(encrypted, target, "wrong")
-    assert not target.exists()
-
-
-def test_tampered_archive_cannot_create_output(tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    encrypted = tmp_path / "protected.b64"
-    encrypt_directory(source, encrypted, "password")
-    data = bytearray(base64.b64decode(encrypted.read_bytes()))
-    data[-20] ^= 1
-    encrypted.write_bytes(base64.b64encode(data))
-    target = tmp_path / "restored"
-    with pytest.raises(ValueError, match="modified"):
-        decrypt_directory(encrypted, target, "password")
-    assert not target.exists()
-
-
-def test_existing_encrypted_output_is_not_overwritten(tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    encrypted = tmp_path / "existing.b64"
-    encrypted.write_bytes(b"keep")
+    encoded = tmp_path / "existing.b64"
+    encoded.write_bytes(b"keep")
     with pytest.raises(FileExistsError):
-        encrypt_directory(source, encrypted, "password")
-    assert encrypted.read_bytes() == b"keep"
+        encode_directory(source, encoded)
+    assert encoded.read_bytes() == b"keep"
 
 
 def test_existing_restore_directory_is_not_overwritten(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
-    encrypted = tmp_path / "protected.b64"
-    encrypt_directory(source, encrypted, "password")
+    encoded = tmp_path / "archive.b64"
+    encode_directory(source, encoded)
     target = tmp_path / "restored"
     target.mkdir()
     with pytest.raises(FileExistsError):
-        decrypt_directory(encrypted, target, "password")
+        decode_directory(encoded, target)
     assert list(target.iterdir()) == []
 
 
-def test_invalid_base64(tmp_path):
-    encrypted = tmp_path / "invalid.b64"
-    encrypted.write_bytes(b"!!!not base64!!!")
+@pytest.mark.parametrize("data", [b"!!!not base64!!!", b"", b"AAA", b"AAAA=AAA"])
+def test_invalid_base64(tmp_path, data):
+    encoded = tmp_path / "invalid.b64"
+    encoded.write_bytes(data)
     with pytest.raises(ValueError, match="Invalid Base64"):
-        decrypt_directory(encrypted, tmp_path / "target", "password")
+        decode_directory(encoded, tmp_path / "target")
     assert not (tmp_path / "target").exists()
+
+
+def test_invalid_zip(tmp_path):
+    encoded = tmp_path / "invalid.b64"
+    encoded.write_bytes(base64.b64encode(b"This is not a ZIP file"))
+    target = tmp_path / "target"
+    with pytest.raises(zipfile.BadZipFile):
+        decode_directory(encoded, target)
+    assert not target.exists()
+
+
+def test_old_encrypted_format_rejected(tmp_path):
+    encoded = tmp_path / "encrypted.b64"
+    encoded.write_bytes(base64.b64encode(b"DIRB64\x01" + b"data"))
+    target = tmp_path / "target"
+    with pytest.raises(ValueError, match="old AES-encrypted format"):
+        decode_directory(encoded, target)
+    assert not target.exists()
 
 
 @pytest.mark.parametrize("name", ["../escape.txt", "/absolute", "folder/../escape", "folder\\evil"])
@@ -134,8 +131,8 @@ def test_source_symlink_rejected(tmp_path):
     except OSError:
         pytest.skip("Creating symlinks is unsupported on this platform")
     with pytest.raises(ValueError, match="Symlinks"):
-        encrypt_directory(source, tmp_path / "protected.b64", "password")
-    assert not (tmp_path / "protected.b64").exists()
+        encode_directory(source, tmp_path / "archive.b64")
+    assert not (tmp_path / "archive.b64").exists()
 
 
 def test_cli_round_trip(tmp_path):
@@ -143,14 +140,37 @@ def test_cli_round_trip(tmp_path):
     source = tmp_path / "input"
     source.mkdir()
     (source / "hello.txt").write_text("hello")
-    encrypted = tmp_path / "encrypted.b64"
+    encoded = tmp_path / "encoded.b64"
     restored = tmp_path / "output"
-    env = {**os.environ, "DIRECTORY_CIPHER_PASSWORD": "test password"}
-    for action, inp, out in (("encrypt", source, encrypted), ("decrypt", encrypted, restored)):
+    for action, inp, out in (("encode", source, encoded), ("decode", encoded, restored)):
         subprocess.run(
             [sys.executable, str(script), action, str(inp), str(out)],
-            env=env,
             check=True,
             capture_output=True,
         )
     assert (restored / "hello.txt").read_text() == "hello"
+
+
+def test_decode_unwrapped_base64(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "data.txt").write_text("hello")
+    encoded = tmp_path / "archive.b64"
+    encode_directory(source, encoded)
+    encoded.write_bytes(b"".join(encoded.read_bytes().split()))
+    decoded = tmp_path / "result"
+    decode_directory(encoded, decoded)
+    assert (decoded / "data.txt").read_text() == "hello"
+
+
+def test_invalid_zip_path_does_not_escape_target(tmp_path):
+    archive = tmp_path / "bad.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.writestr("../escape.txt", "bad")
+    encoded = tmp_path / "bad.b64"
+    encoded.write_bytes(base64.b64encode(archive.read_bytes()))
+    output = tmp_path / "restored"
+    with pytest.raises(ValueError, match="Unsafe archive path"):
+        decode_directory(encoded, output)
+    assert not output.exists()
+    assert not (tmp_path / "escape.txt").exists()

@@ -15,7 +15,7 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `clean_tags.py`
 - `concat.py`
 - `correct_tags.py`
-- `directory_cipher.py` – password-encrypt a directory to Base64 and restore it
+- `directory_cipher.py` – encode a directory into a Base64 text file and restore it
 - `download_fractals.py`
 - `files.py`
 - `flatten_subtitles.py`
@@ -50,36 +50,33 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `PyNeuro/` – early neural-network experiments.
 - `image_recognition/` – helper scripts for TensorFlow image recognition.
 
-## Password-protected Base64 directory backups
+## Base64 directory archives
 
-`directory_cipher.py` creates one Base64 text file from a directory, including
-hidden files, nested paths, binary data, and empty directories. It first packages
-the directory as ZIP, then encrypts it with AES-256-GCM. The AES key comes from
-the password using scrypt (N=32768, r=8, p=1), with a fresh random 16-byte salt
-and 12-byte nonce for each backup. Base64 is an output encoding, **not** the
-encryption mechanism.
+`directory_cipher.py` packages a directory as ZIP and writes the ZIP data as
+Base64 text. It uses only Python's standard library: no installation of
+`cryptography` or other runtime packages is required. The original directory
+remains unchanged.
+
+**Base64 is not encryption.** Anyone with the `.b64` file can decode it and read
+its contents; do not use this format to protect confidential data.
 
 ```bash
-python -m pip install -r requirements-directory-cipher.txt
-python directory_cipher.py encrypt ./my-folder ./my-folder.b64
-python directory_cipher.py decrypt ./my-folder.b64 ./my-restored-folder
+python directory_cipher.py encode ./my-folder ./my-folder.b64
+python directory_cipher.py decode ./my-folder.b64 ./my-restored-folder
 ```
 
-The script prompts for a password (and confirmation when encrypting). For
-non-interactive use, set `DIRECTORY_CIPHER_PASSWORD` in the environment; do not
-put passwords into shell command arguments. Keep the password safe: there is no
-password recovery. The original source is not deleted, and the script refuses to
-overwrite an existing output file or directory.
+Hidden files, nested directories, binary files and empty directories are
+preserved. Symlinks and special files are rejected rather than followed.
+Existing output files/directories are never overwritten. File permissions and
+modification times are not restored. The ZIP is temporarily stored on disk.
 
-Symlinks and special files are rejected rather than followed. File permissions
-and modification times are not restored. A plaintext ZIP is temporarily written
-to disk during encryption and decryption; avoid using this utility on machines
-where temporary plaintext files are unacceptable. Decryption verifies the GCM
-authentication tag before extracting anything. The binary format inside Base64
-is `DIRB64\x01` + salt (16 bytes) + nonce (12 bytes) + ciphertext + GCM tag
-(16 bytes).
+**Format change:** The previous version produced AES-encrypted backups whose
+contents were then Base64-encoded. Those backups cannot be decoded with the
+new Base64-only version. To restore an older encrypted backup, use the
+[previous script](https://github.com/lisu188/scripts/blob/9bee6003921f825ab9bd526cd0c286242f1c5ee4/directory_cipher.py)
+and its password and install `cryptography` for that older version.
 
-Run `pytest -q tests/test_directory_cipher.py` to check round trips and
+Run `pytest -q tests/test_directory_cipher.py` to verify round trips and
 failure handling.
 
 ## License
