@@ -50,6 +50,78 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `PyNeuro/` – early neural-network experiments.
 - `image_recognition/` – helper scripts for TensorFlow image recognition.
 
+## Scoped Git backups
+
+`backup.sh` requires Bash, Git, GNU or BSD/macOS `stat`, the exact repository
+root, and at least one
+repository-relative path. It previews changes without changing the real Git
+index or object database, creating a commit, or contacting a remote. Preview
+objects are kept in an owned temporary directory and removed on exit:
+
+```bash
+bash backup.sh --repo /path/to/backup-repo -- Documents Notes "file with spaces.txt"
+```
+
+Review the quoted file list, then explicitly apply the same scope:
+
+```bash
+bash backup.sh --repo /path/to/backup-repo --apply -- Documents Notes
+bash backup.sh --repo /path/to/backup-repo --apply --push origin main -- Documents Notes
+```
+
+`--apply` creates a local timestamped commit. `--push REMOTE BRANCH` requires
+`--apply` and pushes `HEAD` only to that named branch without force, extra tags or
+recursive submodule pushes, even when Git configuration requests recursion.
+No changes means no commit and no push. A successful push also sends any earlier
+local commits needed by that branch, so review your branch history first. A push
+failure keeps the local commit for inspection and a deliberate retry with Git.
+
+Paths are literal, including spaces, leading dashes, newlines, and Git pathspec
+syntax. Absolute paths and parent traversal are rejected. Use `-- .` only when
+you intend to include the entire named repository. The script never changes to
+`$HOME`, forces ignored files into Git, or runs garbage collection. Normal Git
+ignore rules apply: already tracked files remain tracked even if a later ignore
+rule matches them. Keep sensitive files untracked and ignored, and inspect the
+preview before applying a backup.
+
+Use a checked-out branch, an index with no pre-existing staged changes, and no
+merge, cherry-pick, revert, rebase, sequencer or bisect operation in progress. The
+script refuses a subdirectory in `--repo`, sparse-checkout worktrees, repository
+or object-directory paths containing LF/CR, locked indexes, invalid scopes and
+invalid push destinations. Unusual filenames inside a supported root remain
+literal. It also rejects repository/index/object routing
+overrides: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`,
+`GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. Candidate changes
+use a temporary index; staging failures and commits that leave `HEAD` unchanged
+preserve the real index and do not push. Repository configuration and hooks remain
+trusted: hooks run normally and can modify the candidate commit. Review and trust
+them before using `--apply` or
+`--push`; the explicit scope constrains staging performed by this script. Avoid
+concurrent edits or Git operations while reviewing/applying a backup. The script
+copies symlinks as Git symlinks and does not back up their external targets.
+Index replacement preserves the original Unix mode, including a read-only index
+and shared-group permissions under a restrictive umask.
+Selected tracked files are refreshed even when marked assume-unchanged,
+materialized skip-worktree or when `core.ignoreStat` is enabled. An absent selected
+skip-worktree path is refused so an intentionally unmaterialized file cannot
+become a deletion; materialize it or explicitly clear its flag in Git first.
+Preview and failed commits retain the original index
+flags. If interrupted after a commit updates `HEAD`, the script first installs the
+matching index and then exits without pushing. This signal handling covers `INT`
+and `TERM`; an uncatchable process termination or storage failure still requires
+normal Git recovery.
+The candidate is converted to a full index, including when the original index
+still uses a shared index after `core.splitIndex` was disabled. All candidate
+writes disable split-index output, so preview filenames/object IDs do not persist
+in new `sharedindex.*` side files. Existing shared-index files are preserved.
+
+Regression tests use disposable repositories and local bare remotes; they never
+back up real home-directory files or contact external backup destinations:
+
+```bash
+python -m pytest -q tests/test_backup.py
+```
+
 ## Base64 directory archives
 
 `directory_cipher.py` packages a directory as ZIP and writes the ZIP data as
