@@ -590,6 +590,43 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--binary").stdout, before)
         self.assertEqual(self.git("rev-parse", "HEAD").stdout.strip(), self.initial)
 
+    def test_replacement_refs_cannot_hide_preexisting_staged_changes(self):
+        self.make_changes()
+        self.git("add", "tracked.txt")
+        replacement_tree = self.git("write-tree").stdout.strip().decode()
+        replacement = (
+            self.git("commit-tree", replacement_tree, "-m", "Replacement fixture")
+            .stdout.strip()
+            .decode()
+        )
+        self.git("replace", self.initial.decode(), replacement)
+        self.assertEqual(
+            self.git("diff", "--cached", "--quiet", check=False).returncode, 0
+        )
+        original_index = (self.repo / ".git/index").read_bytes()
+        for options in ((), ("--apply",)):
+            with self.subTest(options=options):
+                result = self.backup(*options, "--", "selected")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"index already contains staged changes", result.stderr)
+                self.assertEqual(
+                    (self.repo / ".git/index").read_bytes(), original_index
+                )
+                self.assertEqual(
+                    self.git("rev-parse", "HEAD").stdout.strip(), self.initial
+                )
+                self.assertFalse((self.repo / ".git/index.lock").exists())
+                self.assertNotEqual(
+                    self.git(
+                        "--no-replace-objects",
+                        "diff",
+                        "--cached",
+                        "--quiet",
+                        check=False,
+                    ).returncode,
+                    0,
+                )
+
     def test_hidden_staged_gitlink_is_rejected_and_preserved(self):
         # A gitlink can reference any existing commit; no external submodule is
         # fetched or inspected. The second fixture commit is a distinct target.
