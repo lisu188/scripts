@@ -43,6 +43,7 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `configure_fedora.sh`
 - `correct.sh`
 - `piconnect.sh`
+- `prepare_public_history.sh` – guarded cleanup of sensitive Git history before a public release
 - `reset_author.sh`
 - `runjava.sh`
 - `ubuntu_setup_env.sh`
@@ -174,10 +175,11 @@ The current working tree has been cleaned, but older commits and other branches 
 
 1. Merge the public-readiness changes and all intended pull requests.
 2. Revoke/rotate the previously committed Spotify access token and Last.fm API key. Change the Raspberry Pi password or disable password authentication if the old default was ever used.
-3. Install `git-filter-repo`, then create a fresh mirror clone:
+3. Install `git-filter-repo`, then create a backup mirror and a separate working mirror:
 
    ```bash
-   git clone --mirror https://github.com/lisu188/scripts.git scripts-public-clean.git
+   git clone --mirror https://github.com/lisu188/scripts.git scripts-public-original.git
+   git clone --mirror scripts-public-original.git scripts-public-clean.git
    cd scripts-public-clean.git
    ```
 
