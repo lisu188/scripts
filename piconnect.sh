@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mapfile -t addresses < <(./get_pi_address.py)
+mapfile -t addresses < <(python3 ./get_pi_address.py)
 if (("${#addresses[@]}" == 0)); then
   printf '%s\n' "No Raspberry Pi reachable with the configured SSH key." >&2
   exit 1
