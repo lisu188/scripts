@@ -6,7 +6,8 @@ from fnmatch import fnmatch
 from functools import partial
 from multiprocessing import Pool
 from subprocess import Popen, PIPE
-from time import time\nfrom pathlib import Path
+from time import time
+from pathlib import Path
 
 import xmms
 from mutagen.easyid3 import EasyID3
@@ -106,7 +107,10 @@ def main():
             xmms.play()
 
     func = partial(can_play, args=args)
-    music_dir = Path(os.environ.get("MUSIC_DIR", str(Path.home() / "Music"))).expanduser()\n    if not music_dir.is_dir():\n        raise SystemExit(f"Music directory not found: {music_dir}. Set MUSIC_DIR.")\n    gen = file_gen(str(music_dir), "mp3")
+    music_dir = Path(os.environ.get("MUSIC_DIR", str(Path.home() / "Music"))).expanduser()
+    if not music_dir.is_dir():
+        raise SystemExit(f"Music directory not found: {music_dir}. Set MUSIC_DIR.")
+    gen = file_gen(str(music_dir), "mp3")
     for file in filter_files(func, gen):
         cb(file)
     end = time()
