@@ -95,7 +95,7 @@ IDEA_VERSION_OPT = get_jvm_opt("idea.version", "15.0.2")
 MAVEN_REPO_LOCAL_OPT = get_jvm_opt("maven.repo.local", CONFIG.maven_repo)
 ENV_CLIENT_OPT = get_jvm_opt("env.CLIENT", "ZZ")
 
-FAIL_FAST = get_opt("fail-fast", pref="--")
+FAIL_FAST = ["--fail-fast"]
 MVN_SETTING = get_opt("s", CONFIG.mvn_settings_path)
 THREADS = get_opt("T", CONFIG.threads)
 PROFILES_OPT = get_opt("P", ",".join(CONFIG.profiles))
