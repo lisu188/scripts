@@ -132,3 +132,13 @@ For scripts like `backup.sh`, `configure_fedora.sh`, `piconnect.sh`, `ubuntu_set
 
 The repository already contains tests for `files.py`, `flatten_subtitles.py`, and `zutil.py` in the `tests` directory. These should be retained and extended as suggested above.
 
+
+
+## Public-readiness regression checks
+
+- Verify `spotify.py` batches complete and partial track lists without network access.
+- Verify `stock.py` reads only a selected local configuration file and reports a missing file clearly.
+- Mock Raspberry Pi ping/SSH probes and assert discovery uses batch-mode key authentication only.
+- Verify `frame.py` alpha-composites user-supplied images without relying on bundled sample assets.
+- Verify `prepare_public_history.sh` refuses non-bare repositories and requires explicit history-rewrite confirmation before changing refs.
+- Scan all branches and tags for credentials, personal configuration, internal service URLs, and unlicensed assets before changing repository visibility.
