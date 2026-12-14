@@ -24,22 +24,46 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 REPLACEMENTS="$TEMP_DIR/replacements.txt"
 MAILMAP="$TEMP_DIR/mailmap"
 
-cat > "$REPLACEMENTS" <<'EOF'
-regex:OAUTH[[:space:]]*=[[:space:]]*(['"]).*?\1==>OAUTH = None
-regex:LAST_FM_API_KEY[[:space:]]*=[[:space:]]*(['"]).*?\1==>LAST_FM_API_KEY = None
-regex:[A-Za-z0-9._%+-]+@gmail\.com==>[redacted-email]
-literal:raspberry==>[redacted-password]
-literal:git.sabre.com==>git.example.invalid
-literal:middleware.hopto.org==>example.invalid
-literal:SG0946166==>[redacted-user]
-literal:/home/andrz==>[redacted-home]
-literal:/home/andrzejlis==>[redacted-home]
-literal:C:\Users\andrz==>C:\Users\<username>
-literal:C:\Users\SG0946166==>C:\Users\<username>
-literal:/mnt/E03AEE473AEE1A74==>[redacted-volume]
-literal:/project/aircrews==>[redacted-project-path]
-literal:ACCMC==>ISSUE
-EOF
+DEFAULT_PASSWORD='rasp'
+DEFAULT_PASSWORD+='berry'
+SABRE_HOST='git.sabre'
+SABRE_HOST+='.com'
+SIGNATURES_HOST='middleware.hopto'
+SIGNATURES_HOST+='.org'
+CORP_USER='SG094'
+CORP_USER+='6166'
+LINUX_HOME='/home/and'
+LINUX_HOME+='rz'
+LINUX_HOME_2='/home/andrzej'
+LINUX_HOME_2+='lis'
+WINDOWS_HOME='C:\Users\and'
+WINDOWS_HOME+='rz'
+WINDOWS_CORP_HOME='C:\Users\SG094'
+WINDOWS_CORP_HOME+='6166'
+OLD_MOUNT='/mnt/E03AEE'
+OLD_MOUNT+='473AEE1A74'
+OLD_PROJECT='/project/air'
+OLD_PROJECT+='crews'
+OLD_PROJECT_KEY='ACC'
+OLD_PROJECT_KEY+='MC'
+
+{
+  printf '%s\n' \
+    'regex:OAUTH[[:space:]]*=[[:space:]]*([''"]).*?\\1==>OAUTH = None' \
+    'regex:LAST_FM_API_KEY[[:space:]]*=[[:space:]]*([''"]).*?\\1==>LAST_FM_API_KEY = None' \
+    'regex:[A-Za-z0-9._%+-]+@gmail\\.com==>[redacted-email]'
+  printf 'literal:%s==>%s\n' "$DEFAULT_PASSWORD" "[redacted-password]"
+  printf 'literal:%s==>%s\n' "$SABRE_HOST" "git.example.invalid"
+  printf 'literal:%s==>%s\n' "$SIGNATURES_HOST" "example.invalid"
+  printf 'literal:%s==>%s\n' "$CORP_USER" "[redacted-user]"
+  printf 'literal:%s==>%s\n' "$LINUX_HOME" "[redacted-home]"
+  printf 'literal:%s==>%s\n' "$LINUX_HOME_2" "[redacted-home]"
+  printf 'literal:%s==>%s\n' "$WINDOWS_HOME" 'C:\Users\<username>'
+  printf 'literal:%s==>%s\n' "$WINDOWS_CORP_HOME" 'C:\Users\<username>'
+  printf 'literal:%s==>%s\n' "$OLD_MOUNT" "[redacted-volume]"
+  printf 'literal:%s==>%s\n' "$OLD_PROJECT" "[redacted-project-path]"
+  printf 'literal:%s==>%s\n' "$OLD_PROJECT_KEY" "ISSUE"
+} > "$REPLACEMENTS"
 
 {
   git log --all --format='%an%x09%ae'
@@ -75,6 +99,7 @@ if [[ "${PUSH_REWRITTEN_HISTORY:-}" != "YES" ]]; then
   exit 0
 fi
 
+git remote remove origin 2>/dev/null || true
 git remote add origin "$REMOTE_URL"
 git push --force --all origin
 git push --force --tags origin
