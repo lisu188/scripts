@@ -168,6 +168,29 @@ Keep personal configuration and credentials outside tracked files:
 
 Do not commit access tokens, API keys, personal portfolio files, local build settings, exported work data, private service URLs, or company-specific configuration. The corresponding local files and generated data directories are ignored by Git.
 
+## Before making this repository public
+
+The current working tree has been cleaned, but older commits and other branches may still contain previous versions of credentials, personal configuration, portfolio data, internal repository references, and unlicensed assets. **Do not change repository visibility until the history cleanup is complete.**
+
+1. Merge the public-readiness changes and all intended pull requests.
+2. Revoke/rotate the previously committed Spotify access token and Last.fm API key. Change the Raspberry Pi password or disable password authentication if the old default was ever used.
+3. Install `git-filter-repo`, then create a fresh mirror clone:
+
+   ```bash
+   git clone --mirror https://github.com/lisu188/scripts.git scripts-public-clean.git
+   cd scripts-public-clean.git
+   ```
+
+4. Review `prepare_public_history.sh` before running it. It rewrites every branch and tag, removes sensitive files from history, redacts known credentials and internal identifiers, and maps the repository owner's commit email to the GitHub noreply address. Run it only when all collaborators have stopped pushing:
+
+   ```bash
+   CONFIRM_HISTORY_REWRITE=YES PUSH_REWRITTEN_HISTORY=YES bash prepare_public_history.sh
+   ```
+
+5. Verify the rewritten refs and run a secret scan before changing visibility. Collaborators must re-clone after the force-push. Contact GitHub Support if old commit or pull-request views still expose removed data.
+
+History rewriting changes commit IDs and is destructive. Keep a backup of the original mirror and do not run this against a normal working clone.
+
 ## Base64 directory archives
 
 `directory_cipher.py` packages a directory as ZIP and writes the ZIP data as
