@@ -29,14 +29,14 @@ if __name__ == '__main__':
         paths = [input("Type path...\n")]
     for path in paths:
         for file in getFileList(path, "txt"):
-            open(file.replace(".txt", ".srt"), "w").write(open(file).read())
+            open(file.replace(".txt", ".srt"), "w", encoding="utf-8").write(open(file, encoding="utf-8").read())
             os.remove(file)
         for file in getFileList(path, "srt", "txt"):
             try:
-                old_text = open(file).read()
+                old_text = open(file, encoding="utf-8").read()
                 new_text = replace(old_text)
                 if old_text != new_text:
-                    open(file, "w").write(new_text)
+                    open(file, "w", encoding="utf-8").write(new_text)
                     print("Processed: " + file)
             except:
                 print("Cannot process: " + file)
