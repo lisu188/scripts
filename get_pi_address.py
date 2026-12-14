@@ -1,22 +1,69 @@
 #!/usr/bin/env python3
-from multiprocessing import Pool
-from subprocess import Popen, PIPE
 
-SSH_PASS = ["/usr/bin/sshpass"]
-SSH = ["/bin/ssh"]
-PING = ["/bin/ping"]
-
-IP_START = "192.168.0."
+import ipaddress
+import os
+import shutil
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 
-def check(no):
-    ip = IP_START + str(no)
-    if Popen(PING + ["-c", "3", "-W", "1"] + [ip], stdout=PIPE, stderr=PIPE).wait() == 0:
-        if Popen(SSH_PASS + ['-p', 'raspberry', 'ssh', '-o', ' ConnectTimeout=1', 'pi@' + ip, 'exit 0'], stdout=PIPE,
-                 stderr=PIPE).wait() == 0:
-            print(ip)
+def check_host(address, ssh_user):
+    ping = subprocess.run(
+        ["ping", "-c", "1", "-W", "1", str(address)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if ping.returncode:
+        return None
+
+    try:
+        ssh = subprocess.run(
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=2",
+                "-o",
+                "StrictHostKeyChecking=accept-new",
+                f"{ssh_user}@{address}",
+                "true",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=4,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+
+    return str(address) if ssh.returncode == 0 else None
+
+
+def main():
+    network_value = os.environ.get("PI_NETWORK", "").strip()
+    if not network_value:
+        raise SystemExit("Set PI_NETWORK, for example 192.168.0.0/24.")
+
+    ssh_user = os.environ.get("PI_SSH_USER", "pi").strip()
+    if not ssh_user:
+        raise SystemExit("PI_SSH_USER cannot be empty.")
+
+    workers = int(os.environ.get("PI_SCAN_WORKERS", "32"))
+    if not 1 <= workers <= 128:
+        raise SystemExit("PI_SCAN_WORKERS must be between 1 and 128.")
+
+    for executable in ("ping", "ssh"):
+        if not shutil.which(executable):
+            raise SystemExit(f"Required executable not found: {executable}")
+
+    addresses = ipaddress.ip_network(network_value, strict=False).hosts()
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        for result in executor.map(lambda address: check_host(address, ssh_user), addresses):
+            if result:
+                print(result)
 
 
 if __name__ == "__main__":
-    with Pool(256) as pool:
-        pool.map(check, range(0, 256))
+    main()
