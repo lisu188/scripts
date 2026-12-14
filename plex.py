@@ -212,7 +212,7 @@ def infer_roots_from_paths(paths: list[Path]) -> list[Path]:
     groups = {}
 
     for path in paths:
-        parent = path.parent.resolve()
+        parent = path.parent
         parts = parent.parts
         if len(parts) >= 3 and parts[1] == "mnt":
             key = tuple(parts[:3])
@@ -223,7 +223,7 @@ def infer_roots_from_paths(paths: list[Path]) -> list[Path]:
     roots = []
     for group in groups.values():
         try:
-            common = Path(os.path.commonpath([str(path) for path in group])).resolve()
+            common = Path(os.path.commonpath([str(path) for path in group]))
         except ValueError:
             roots.extend(group)
             continue
