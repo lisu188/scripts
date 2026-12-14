@@ -1,7 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-export KRAKATAU_HOME="/home/andrzejlis/git/Krakatau"
+KRAKATAU_HOME="${KRAKATAU_HOME:-$HOME/git/Krakatau}"
+PYTHON_BIN="${PYTHON_BIN:-python2}"
 
-cd $KRAKATAU_HOME
+[[ -d "$KRAKATAU_HOME" ]] || {
+  printf 'Krakatau directory not found: %s\n' "$KRAKATAU_HOME" >&2
+  exit 1
+}
 
-python2 assemble.py
+cd "$KRAKATAU_HOME"
+exec "$PYTHON_BIN" assemble.py
