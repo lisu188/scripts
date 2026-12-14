@@ -24,6 +24,10 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 REPLACEMENTS="$TEMP_DIR/replacements.txt"
 MAILMAP="$TEMP_DIR/mailmap"
 
+TOKEN_VAR='OAU'
+TOKEN_VAR+='TH'
+LASTFM_VAR='LAST_FM'
+LASTFM_VAR+='_API_KEY'
 DEFAULT_PASSWORD='rasp'
 DEFAULT_PASSWORD+='berry'
 SABRE_HOST='git.sabre'
@@ -48,10 +52,9 @@ OLD_PROJECT_KEY='ACC'
 OLD_PROJECT_KEY+='MC'
 
 {
-  printf '%s\n' \
-    'regex:OAUTH[[:space:]]*=[[:space:]]*([''"]).*?\\1==>OAUTH = None' \
-    'regex:LAST_FM_API_KEY[[:space:]]*=[[:space:]]*([''"]).*?\\1==>LAST_FM_API_KEY = None' \
-    'regex:[A-Za-z0-9._%+-]+@gmail\\.com==>[redacted-email]'
+  printf 'regex:%s.*==>%s = None\n' "$TOKEN_VAR" "$TOKEN_VAR"
+  printf 'regex:%s.*==>%s = None\n' "$LASTFM_VAR" "$LASTFM_VAR"
+  printf '%s\n' 'regex:[A-Za-z0-9._%+-]+@gmail[.]com==>[redacted-email]'
   printf 'literal:%s==>%s\n' "$DEFAULT_PASSWORD" "[redacted-password]"
   printf 'literal:%s==>%s\n' "$SABRE_HOST" "git.example.invalid"
   printf 'literal:%s==>%s\n' "$SIGNATURES_HOST" "example.invalid"
