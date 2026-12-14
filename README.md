@@ -21,8 +21,8 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `files.py`
 - `flatten_subtitles.py`
 - `format.py`
-- `frame.py`
-- `get_pi_address.py`
+- `frame.py` – overlay a user-supplied watermark on an image
+- `get_pi_address.py` – discover SSH-key-accessible hosts on a configured network
 - `gui.py`
 - `jardiff.py`
 - `list_untagged.py`
@@ -31,7 +31,7 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `mp3sort.py`
 - `play.py`
 - `plex.py`
-- `run_tetris.py` – start a local server and open the offline 3D Tetris game
+- `run_tetris.py` – serve the offline 3D Tetris game on loopback only
 - `spotify.py`
 - `stock.py`
 - `update.py`
@@ -147,6 +147,27 @@ Optional identity overrides are `BB_USERNAME`, `BB_EMAIL` and `BB_DISPLAY_NAME`.
 
 The export is read-only. The generated JSON and Markdown may contain confidential issue descriptions, comments, worklogs and repository metadata. Keep the output private and do not commit it. The default `work-export/` directory is ignored by Git. Attachment binaries and full commit/PR diffs are not downloaded; commit changed-file paths are included.
 
+## Local configuration and credentials
+
+Install the common Python dependencies with:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Keep personal configuration and credentials outside tracked files:
+
+- `spotify.py`: set `SPOTIFY_ACCESS_TOKEN`, `LASTFM_API_KEY`, `LASTFM_USERNAME`, and the four `SPOTIFY_*_PLAYLIST_ID` variables before using Spotify playlist operations. The Spotify access token is short-lived; obtain it through your own OAuth flow.
+- `stock.py`: copy `stock.example.json` to `stock.json` and add your own portfolio data. `stock.json` is ignored by Git. `STOCK_CONFIG` can select another local file.
+- `build_aircrews.py`: copy `build_aircrews.example.json` to `build_aircrews.local.json`, set the referenced environment variables, and edit local paths. `BUILD_AIRCREWS_CONFIG` can point to another private config file.
+- `get_pi_address.py` and `piconnect.sh`: set `PI_NETWORK` and optionally `PI_SSH_USER`. Access uses SSH keys or an agent; password-based SSH is not supported.
+- `load_signatures.py`: set `SIGNATURES_API_URL` to your own HTTPS service endpoint. `SIGNATURES_OUTPUT_DIR` selects the local output directory.
+- `play.py`: set `MUSIC_DIR` to your music library.
+- `image_recognition/`: use `IMAGE_RECOGNITION_DATA_DIR` and the optional per-directory variables documented in `image_recognition/paths.py`.
+- `git_log_commits_monthly.bash`: use `GIT_AUTHOR_PATTERN` to select the author and optionally `GIT_COMMIT_URL_TEMPLATE` with `{repo}` and `{sha}` placeholders.
+
+Do not commit access tokens, API keys, personal portfolio files, local build settings, exported work data, private service URLs, or company-specific configuration. The corresponding local files and generated data directories are ignored by Git.
+
 ## Base64 directory archives
 
 `directory_cipher.py` packages a directory as ZIP and writes the ZIP data as
@@ -178,4 +199,4 @@ failure handling.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Original repository code is licensed under the [MIT License](LICENSE). The TensorFlow-derived files in `image_recognition/` retain their Apache-2.0 license; see [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
