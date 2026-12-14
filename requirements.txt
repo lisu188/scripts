@@ -2,3 +2,4 @@ requests>=2.31,<3
 Pillow>=9
 mutagen>=1.45
 pygal>=3
+pytest>=7
