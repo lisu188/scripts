@@ -44,7 +44,7 @@ def check_host(address, ssh_user):
 def main():
     network_value = os.environ.get("PI_NETWORK", "").strip()
     if not network_value:
-        raise SystemExit("Set PI_NETWORK, for example 192.168.0.0/24.")
+        raise SystemExit("Set PI_NETWORK, for example 192.168.1.0/24.")
 
     ssh_user = os.environ.get("PI_SSH_USER", "pi").strip()
     if not ssh_user:
