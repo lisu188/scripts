@@ -98,7 +98,7 @@ def test_old_encrypted_format_rejected(tmp_path):
     assert not target.exists()
 
 
-@pytest.mark.parametrize("name", ["../escape.txt", "/absolute", "folder/../escape", "folder\\evil"])
+@pytest.mark.parametrize("name", ["../escape.txt", "/absolute", "folder/../escape", "folder\\..\\escape.txt"])
 def test_archive_path_traversal_rejected(tmp_path, name):
     archive = tmp_path / "bad.zip"
     with zipfile.ZipFile(archive, "w") as handle:
