@@ -1,177 +1,193 @@
 import json
+import os
+from itertools import islice
 
 import requests
 
-CLIENT_ID = '1aa49071301549ad869e22dfb5e4982c'
 
-SHORT_TERM = 'short_term'
-
-MID_TERM = 'medium_term'
-
-LONG_TERM = 'long_term'
-
-# TODO: batch this
+SHORT_TERM = "short_term"
+MID_TERM = "medium_term"
+LONG_TERM = "long_term"
 NO_TRACKS = 50
 NO_ARTISTS = 50
 
-OAUTH = 'BQAm0RXrVrqycs4EHHgPXErWLwuylXlb9xFp2H6izVQfgWTXayIEg4UkRWj2TQDGh2gl84Fp01cQqDU8v4iASCDaotHa3B8oA60ra4vDIcuE4buHVm9qVpT-6x_t6MXlpObbSk3Y9lE6lzgEba8F6XLbq6elANzqlygHIwaufmgLspNyprONWNQuJHHO7pqQXtxIpUJk6t6jKGLSX3kzQRtx7nC4H6bNoC95x2KW5toqG0eFSiTOw6LG3sPXwBE4iNAyHAAOk6tKqB8x'
-HEADERS = headers = {"Authorization": "Bearer " + OAUTH, "Accept": "application/json"}
-LONG_TERM_TRACKS = '6A6hpuDRkCsGoV2miFbzpU'
-MID_TERM_TRACKS = '0w2PqY5nTBPJXwzTG6clLb'
-SHORT_TERM_TRACKS = '5kkjaMkFKKkkB3zpJqImDR'
-MIXED_TERM_TRACKS = '0N2EAZQtiPqekx6P4QmalX'
 
-LAST_FM_API_KEY = 'c3c759ad5b06810beb776eb400d4dc8f'
+def required_env(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Set the {name} environment variable.")
+    return value
 
 
-def doGet(url, params={}, headers=HEADERS):
-    get = requests.get(url, headers=headers, params=params)
-    return json.loads(
-        get.text)
+def spotify_headers():
+    return {
+        "Authorization": f"Bearer {required_env('SPOTIFY_ACCESS_TOKEN')}",
+        "Accept": "application/json",
+    }
 
 
-def doPost(url, data={}, params={}, headers=HEADERS):
-    post = requests.post(url, headers=headers, params=params, json=data)
-    return json.loads(
-        post.text)
+def doGet(url, params=None, headers=None):
+    if headers is None:
+        headers = spotify_headers() if url.startswith("https://api.spotify.com/") else {"Accept": "application/json"}
+    response = requests.get(url, headers=headers, params=params, timeout=30)
+    response.raise_for_status()
+    return response.json()
 
 
-def doDelete(url, data, params={}, headers=HEADERS):
-    delete = requests.delete(url, headers=headers, params=params, json=data)
-    return json.loads(
-        delete.text)
+def doPost(url, data=None, params=None, headers=None):
+    response = requests.post(
+        url,
+        headers=headers or spotify_headers(),
+        params=params,
+        json=data,
+        timeout=30,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def doDelete(url, data=None, params=None, headers=None):
+    response = requests.delete(
+        url,
+        headers=headers or spotify_headers(),
+        params=params,
+        json=data,
+        timeout=30,
+    )
+    response.raise_for_status()
+    return response.json() if response.content else {}
 
 
 def getTopTracks(term_interval):
-    r = doGet('https://api.spotify.com/v1/me/top/tracks',
-              {'limit': NO_TRACKS, 'time_range': term_interval})
-    return r['items']
+    return doGet(
+        "https://api.spotify.com/v1/me/top/tracks",
+        {"limit": NO_TRACKS, "time_range": term_interval},
+    )["items"]
 
 
 def getTopTracksIds(term):
-    return set(map(lambda track: track['id'], getTopTracks(term)))
+    return {track["id"] for track in getTopTracks(term)}
 
 
 def getTopArtists():
-    r = doGet('https://api.spotify.com/v1/me/top/artists',
-              {'limit': NO_ARTISTS, 'time_range': 'long_term'})
-    return r['items']
+    return doGet(
+        "https://api.spotify.com/v1/me/top/artists",
+        {"limit": NO_ARTISTS, "time_range": "long_term"},
+    )["items"]
 
 
 def getPlaylists():
-    r = json.loads(requests.get('https://api.spotify.com/v1/me/playlists', headers=HEADERS,
-                                params={'limit': 1, 'time_range': 'long_term'}).text)
-    for playlist in r['items']:
-        playlist['tracks'] = doGet(playlist['tracks']['href'])
+    response = doGet("https://api.spotify.com/v1/me/playlists", {"limit": 50})
+    for playlist in response["items"]:
+        playlist["tracks"] = doGet(playlist["tracks"]["href"])
         yield playlist
 
 
-def getPlaylistTracks(id):
-    request = doGet('https://api.spotify.com/v1/users//playlists/%s/tracks' % id)
-    yield from request['items']
-    while request['next']:
-        request = doGet(request['next'])
-        yield from request['items']
+def getPlaylistTracks(playlist_id):
+    response = doGet(f"https://api.spotify.com/v1/playlists/{playlist_id}/tracks")
+    yield from response["items"]
+    while response.get("next"):
+        response = doGet(response["next"])
+        yield from response["items"]
 
 
-def getPlaylistTrackIds(id):
-    return set(map(lambda track: track['track']['id'], getPlaylistTracks(id)))
+def getPlaylistTrackIds(playlist_id):
+    return {item["track"]["id"] for item in getPlaylistTracks(playlist_id)}
 
 
-def getAudioFeaturesForPlaylist(id):
-    joint_ids = ','.join(getPlaylistTrackIds(id))
-    audio_features = doGet('https://api.spotify.com/v1/audio-features', params={'ids': joint_ids})[
-        'audio_features']
+def getAudioFeaturesForPlaylist(playlist_id):
+    joint_ids = ",".join(getPlaylistTrackIds(playlist_id))
+    audio_features = doGet(
+        "https://api.spotify.com/v1/audio-features",
+        {"ids": joint_ids},
+    )["audio_features"]
     yield from audio_features
 
 
 def batched(collection, size):
-    # TODO: better
-    coll = list(collection)
-
-    def gen():
-        yield from coll
-
-    generated = gen()
-    for i in range((len(coll) // size) + 1):
-        def partial_generator():
-            for j in range(size):
-                yield generated.__next__()
-
-        yield partial_generator()
+    if size < 1:
+        raise ValueError("Batch size must be positive.")
+    iterator = iter(collection)
+    while True:
+        batch = list(islice(iterator, size))
+        if not batch:
+            return
+        yield batch
 
 
-def deleteTracksFromPlaylist(playlistId, tracks):
-    data = {}
-    data['tracks'] = []
+def deleteTracksFromPlaylist(playlist_id, tracks):
     for batch in batched(tracks, 100):
-        for trackId in batch:
-            data['tracks'].append({"uri": "spotify:track:%s" % trackId})
-    return doDelete("https://api.spotify.com/v1/users//playlists/%s/tracks" % playlistId, data=data)
+        data = {"tracks": [{"uri": f"spotify:track:{track_id}"} for track_id in batch]}
+        doDelete(f"https://api.spotify.com/v1/playlists/{playlist_id}/tracks", data=data)
 
 
 def batched_test():
-    for batch in batched([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], 5):
-        print(list(batch))
+    for batch in batched(range(1, 19), 5):
+        print(batch)
 
 
-def deleteAllTracksFromPlaylist(id):
-    deleteTracksFromPlaylist(id, getPlaylistTrackIds(id))
+def deleteAllTracksFromPlaylist(playlist_id):
+    deleteTracksFromPlaylist(playlist_id, getPlaylistTrackIds(playlist_id))
 
 
-def addTracksToPlaylist(playlist_id, trackIds):
-    for batch in batched(trackIds, 50):
-        doPost("https://api.spotify.com/v1/users//playlists/%s/tracks" % playlist_id,
-               params={'uris': ','.join(map(lambda x: "spotify:track:" + x, batch))})
+def addTracksToPlaylist(playlist_id, track_ids):
+    for batch in batched(track_ids, 50):
+        doPost(
+            f"https://api.spotify.com/v1/playlists/{playlist_id}/tracks",
+            data={"uris": [f"spotify:track:{track_id}" for track_id in batch]},
+        )
 
 
-def modifyPlayList(id, trackList):
-    old = getPlaylistTrackIds(id)
-    new = trackList
-
-    tracksToRemove = getDiff(old, new)
-    while len(getDiff(old, new)) > 0:
-        deleteTracksFromPlaylist(id, tracksToRemove)
-        old = getPlaylistTrackIds(id)
-
-    tracksToAdd = getDiff(new, old)
-    addTracksToPlaylist(id, tracksToAdd)
-    return tracksToRemove, tracksToAdd
+def modifyPlayList(playlist_id, track_list):
+    old = getPlaylistTrackIds(playlist_id)
+    new = set(track_list)
+    tracks_to_remove = old - new
+    if tracks_to_remove:
+        deleteTracksFromPlaylist(playlist_id, tracks_to_remove)
+    tracks_to_add = new - old
+    if tracks_to_add:
+        addTracksToPlaylist(playlist_id, tracks_to_add)
+    return tracks_to_remove, tracks_to_add
 
 
 def getDiff(old, new):
-    tracksToRemove = []
-    for track in old:
-        if not track in new:
-            tracksToRemove.append(track)
-    return set(tracksToRemove)
+    return set(old) - set(new)
 
 
 def updateTopPlaylists():
     long = getTopTracksIds(LONG_TERM)
-    print(modifyPlayList(LONG_TERM_TRACKS, long))
+    print(modifyPlayList(required_env("SPOTIFY_LONG_TERM_PLAYLIST_ID"), long))
     mid = getTopTracksIds(MID_TERM)
-    print(modifyPlayList(MID_TERM_TRACKS, mid))
+    print(modifyPlayList(required_env("SPOTIFY_MID_TERM_PLAYLIST_ID"), mid))
     short = getTopTracksIds(SHORT_TERM)
-    print(modifyPlayList(SHORT_TERM_TRACKS, short))
-    print(modifyPlayList(MIXED_TERM_TRACKS, set(list(short) + list(mid) + list(long))))
+    print(modifyPlayList(required_env("SPOTIFY_SHORT_TERM_PLAYLIST_ID"), short))
+    mixed = short | mid | long
+    print(modifyPlayList(required_env("SPOTIFY_MIXED_TERM_PLAYLIST_ID"), mixed))
 
 
 def getTopLastFm():
-    topTracks = doGet('http://ws.audioscrobbler.com/2.0',
-                      params={'method': 'user.gettoptracks', 'user': 'lisek188', 'api_key': LAST_FM_API_KEY,
-                              'format': 'json',
-                              'limit': 250})
-    for track in topTracks['toptracks']['track']:
-        yield track['artist']['name'], track['name']
+    top_tracks = doGet(
+        "https://ws.audioscrobbler.com/2.0",
+        params={
+            "method": "user.gettoptracks",
+            "user": required_env("LASTFM_USERNAME"),
+            "api_key": required_env("LASTFM_API_KEY"),
+            "format": "json",
+            "limit": 250,
+        },
+    )
+    for track in top_tracks["toptracks"]["track"]:
+        yield track["artist"]["name"], track["name"]
 
 
 if __name__ == "__main__":
     for artist, track in getTopLastFm():
-        get = doGet('https://api.spotify.com/v1/search',
-                    params={'q': 'artist:%s track:%s' % (artist, track), 'type': 'track'})
-        items = get['tracks']['items']
-        if (len(items) > 0):
-            print('Found: ' + items[0]['artists'][0]['name'] + " - " + items[0]['name'])
+        result = doGet(
+            "https://api.spotify.com/v1/search",
+            params={"q": f"artist:{artist} track:{track}", "type": "track"},
+        )
+        items = result["tracks"]["items"]
+        if items:
+            print(f"Found: {items[0]['artists'][0]['name']} - {items[0]['name']}")
         else:
-            print('Not found: ' + artist + " - " + track)
+            print(f"Not found: {artist} - {track}")
