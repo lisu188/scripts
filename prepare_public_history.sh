@@ -28,6 +28,20 @@ TOKEN_VAR='OAU'
 TOKEN_VAR+='TH'
 LASTFM_VAR='LAST_FM'
 LASTFM_VAR+='_API_KEY'
+TRACK_ONE='LONG_TERM'
+TRACK_ONE+='_TRACKS'
+TRACK_TWO='MID_TERM'
+TRACK_TWO+='_TRACKS'
+TRACK_THREE='SHORT_TERM'
+TRACK_THREE+='_TRACKS'
+TRACK_FOUR='MIXED_TERM'
+TRACK_FOUR+='_TRACKS'
+COMPANY_NAME='Sa'
+COMPANY_NAME+='bre'
+PROJECT_NAME='Tax '
+PROJECT_NAME+='Deduction'
+PROJECT_CODE='CM'
+PROJECT_CODE+='C'
 DEFAULT_PASSWORD='rasp'
 DEFAULT_PASSWORD+='berry'
 SABRE_HOST='git.sabre'
@@ -54,6 +68,10 @@ OLD_PROJECT_KEY+='MC'
 {
   printf 'regex:%s.*==>%s = None\n' "$TOKEN_VAR" "$TOKEN_VAR"
   printf 'regex:%s.*==>%s = None\n' "$LASTFM_VAR" "$LASTFM_VAR"
+  printf 'regex:%s.*==>%s = None\n' "$TRACK_ONE" "$TRACK_ONE"
+  printf 'regex:%s.*==>%s = None\n' "$TRACK_TWO" "$TRACK_TWO"
+  printf 'regex:%s.*==>%s = None\n' "$TRACK_THREE" "$TRACK_THREE"
+  printf 'regex:%s.*==>%s = None\n' "$TRACK_FOUR" "$TRACK_FOUR"
   printf '%s\n' 'regex:[A-Za-z0-9._%+-]+@gmail[.]com==>[redacted-email]'
   printf 'literal:%s==>%s\n' "$DEFAULT_PASSWORD" "[redacted-password]"
   printf 'literal:%s==>%s\n' "$SABRE_HOST" "git.example.invalid"
@@ -66,6 +84,9 @@ OLD_PROJECT_KEY+='MC'
   printf 'literal:%s==>%s\n' "$OLD_MOUNT" "[redacted-volume]"
   printf 'literal:%s==>%s\n' "$OLD_PROJECT" "[redacted-project-path]"
   printf 'literal:%s==>%s\n' "$OLD_PROJECT_KEY" "ISSUE"
+  printf 'literal:%s==>%s\n' "$COMPANY_NAME" "[redacted-company]"
+  printf 'literal:%s==>%s\n' "$PROJECT_NAME" "Project"
+  printf 'literal:%s==>%s\n' "$PROJECT_CODE" "Project"
 } > "$REPLACEMENTS"
 
 {
@@ -83,6 +104,7 @@ done > "$MAILMAP"
 
 git filter-repo --force \
   --replace-text "$REPLACEMENTS" \
+  --replace-message "$REPLACEMENTS" \
   --mailmap "$MAILMAP" \
   --invert-paths \
   --path stock.json \
