@@ -18,3 +18,8 @@ Add or update test cases under `tests/` whenever a script gains new behavior. Ma
 
 ## Commit & Pull Request Guidelines
 Follow the existing history: short, imperative commit subjects (`Fix Tetris tests`, `test: ensure …`). Reference issues or tickets in the body when applicable. Each PR description should list the motivation, summarize major script changes, and quote the exact test commands you ran. Attach screenshots or terminal snippets for UI-affecting updates (e.g., Tetris rendering) and call out any manual steps reviewers must repeat.
+
+
+## Public-release safety
+
+`prepare_public_history.sh` is destructive by design. Never run it automatically or from a normal working clone. It requires a fresh mirror clone and explicit `CONFIRM_HISTORY_REWRITE=YES`; pushing rewritten refs additionally requires `PUSH_REWRITTEN_HISTORY=YES`. Review the script and its target repository before use. Do not make the repository public until all branches and tags have been sanitized and credentials have been rotated.
