@@ -17,6 +17,7 @@ system maintenance.  A few subdirectories hold more focused experiments.
 - `correct_tags.py`
 - `directory_cipher.py` – encode a directory into a Base64 text file and restore it
 - `download_fractals.py`
+- `export_atlassian_work.py` – export three months of Jira and Bitbucket work activity to JSON and Markdown
 - `files.py`
 - `flatten_subtitles.py`
 - `format.py`
@@ -121,6 +122,30 @@ back up real home-directory files or contact external backup destinations:
 ```bash
 python -m pytest -q tests/test_backup.py
 ```
+
+## Atlassian work export
+
+`export_atlassian_work.py` collects your recent work from self-hosted Jira Data Center and Bitbucket Data Center using their REST APIs and personal access tokens. The default window is the previous three calendar months.
+
+The export includes Jira issue descriptions and fields, comments, worklogs and changelog entries, plus Bitbucket pull request descriptions, comments, review activity, commits and changed file paths. It writes JSON and a readable Markdown report to `work-export/`.
+
+Requirements: Python 3.10+ and `requests`.
+
+```bash
+python -m pip install requests
+export JIRA_URL="https://jira.example.com"
+export BITBUCKET_URL="https://bitbucket.example.com"
+export JIRA_TOKEN="your-jira-personal-access-token"
+export BITBUCKET_TOKEN="your-bitbucket-personal-access-token"
+export BB_USERNAME="your-bitbucket-username"
+python export_atlassian_work.py
+```
+
+On PowerShell, set the same variables with `$env:NAME="value"` before running `python .\\export_atlassian_work.py`.
+
+Optional identity overrides are `BB_USERNAME`, `BB_EMAIL` and `BB_DISPLAY_NAME`. `ATLASSIAN_VERIFY_TLS` defaults to `true`; do not disable certificate verification unless your internal CA setup requires it. `JIRA_JQL` can override the default Jira issue search. `OUTPUT_DIR` changes the output directory. `BB_SCAN_ALL_BRANCHES` and `BB_INCLUDE_COMMIT_CHANGES` control Bitbucket scan breadth.
+
+The export is read-only. The generated JSON and Markdown may contain confidential issue descriptions, comments, worklogs and repository metadata. Keep the output private and do not commit it. The default `work-export/` directory is ignored by Git. Attachment binaries and full commit/PR diffs are not downloaded; commit changed-file paths are included.
 
 ## Base64 directory archives
 
