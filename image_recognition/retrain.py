@@ -42,7 +42,7 @@ should have a structure like this:
 
 The subfolder names are important, since they define what label is applied to
 each image, but the filenames themselves don't matter. (For a working example,
-download http://download.tensorflow.org/example_images/flower_photos.tgz
+download https://download.tensorflow.org/example_images/flower_photos.tgz
 and run  tar xzf flower_photos.tgz  to unpack it.)
 
 Once your images are prepared, and you have pip-installed tensorflow-hub and
