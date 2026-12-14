@@ -1,5 +1,7 @@
 import pytest
 
+pytest.importorskip("requests")
+
 from spotify import batched
 
 
