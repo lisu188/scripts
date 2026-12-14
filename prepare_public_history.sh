@@ -73,7 +73,7 @@ OLD_PROJECT_KEY+='MC'
   git log --all --format='%cn%x09%ce'
 } | sort -u | while IFS=$'\t' read -r name email; do
   case "$name" in
-    lisu188|"Andrzej Lis"|"Lis, Andrzej")
+    lisu188|*Andrzej*)
       if [[ -n "$email" && "$email" != "$NOREPLY_EMAIL" ]]; then
         printf '%s <%s> %s <%s>\n' "$name" "$NOREPLY_EMAIL" "$name" "$email"
       fi
@@ -95,15 +95,16 @@ git filter-repo --force \
   --path x.jpg \
   --path frame.png
 
+git remote remove origin 2>/dev/null || true
+git remote add origin "$REMOTE_URL"
+
 printf '%s\n' "History rewritten locally. Review all refs and inspect the rewritten repository before pushing."
 
 if [[ "${PUSH_REWRITTEN_HISTORY:-}" != "YES" ]]; then
-  printf '%s\n' "No remote changes were made. Set PUSH_REWRITTEN_HISTORY=YES to force-push all branches and tags."
+  printf '%s\n' "No remote changes were made. Review the mirror, then push manually or rerun the push commands."
   exit 0
 fi
 
-git remote remove origin 2>/dev/null || true
-git remote add origin "$REMOTE_URL"
 git push --force --all origin
 git push --force --tags origin
 
