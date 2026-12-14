@@ -1,3 +1,7 @@
+import pytest
+
+pytest.importorskip("PIL")
+
 from PIL import Image
 
 from frame import merge
