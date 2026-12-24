@@ -3,3 +3,17 @@
 *.iml
 *.idea/
 work-export/
+__pycache__/
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+stock.json
+build_aircrews.local.json
+history_replacements.txt
+data/
+bottleneck/
+graph.pb
+output_labels.txt

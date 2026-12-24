@@ -1,0 +1,15 @@
+{
+  "runtree": "${RUNTREE}",
+  "source_location": "${SOURCE_LOCATION}",
+  "intellij": "${INTELLIJ_HOME}",
+  "intellij_launcher_port": 7533,
+  "encoding": "UTF-8",
+  "java_bin": "${JAVA_BIN}",
+  "heap_space": "-Xmx2g",
+  "perm_size": "-XX:MaxPermSize=512m",
+  "maven_repo": "${MAVEN_REPO}",
+  "mvn_settings_path": "${MVN_SETTINGS_PATH}",
+  "threads": "2",
+  "profiles": ["dev"],
+  "goals": ["clean", "install"]
+}

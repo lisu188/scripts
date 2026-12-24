@@ -50,11 +50,10 @@ This document outlines suggested unit tests for each script and module in the re
 - Test `formatPython` calls `py_compile` and `check` for each file.
 
 ### `frame.py`
-- Mock `PIL.Image.open` to verify that watermark is resized and pasted onto image.
-- If `max_alpha` is defined elsewhere, ensure alpha channels are combined correctly.
+- Use temporary RGBA images to verify that the watermark is resized and alpha-composited; verify CLI output and missing-file handling.
 
 ### `get_pi_address.py`
-- Mock `socket` functions used to determine local IP and assert expected output string.
+- Mock ping and SSH subprocess calls; verify the configured network is required and password authentication is never attempted.
 
 ### `gui.py`
 - Use `unittest.mock` to patch `tkinter` widgets and simulate button click calling `callback`.
@@ -89,7 +88,7 @@ This document outlines suggested unit tests for each script and module in the re
 - Mock all `requests` calls. Test helpers like `batched`, `getDiff`, and playlist modification functions.
 
 ### `stock.py`
-- Test JSON parsing and stock lookup functions with sample data from `stock.json`.
+- Test configuration loading and stock lookup functions with a temporary file based on `stock.example.json`.
 
 ### `update.py`
 - Mock network requests and subprocess calls to ensure update workflow executes expected commands.
@@ -127,9 +126,19 @@ For scripts like `backup.sh`, `configure_fedora.sh`, `piconnect.sh`, `ubuntu_set
 
 ## HTML and data files
 
-`snake.html`, `frame.png`, `x.jpg`, and JSON files do not require unit tests but can be used as fixtures where appropriate.
+`snake.html` and the sanitized example JSON files can be used as fixtures where appropriate. Personal local configuration files must never be committed.
 
 ## Existing tests
 
 The repository already contains tests for `files.py`, `flatten_subtitles.py`, and `zutil.py` in the `tests` directory. These should be retained and extended as suggested above.
 
+
+
+## Public-readiness regression checks
+
+- Verify `spotify.py` batches complete and partial track lists without network access.
+- Verify `stock.py` reads only a selected local configuration file and reports a missing file clearly.
+- Mock Raspberry Pi ping/SSH probes and assert discovery uses batch-mode key authentication only.
+- Verify `frame.py` alpha-composites user-supplied images without relying on bundled sample assets.
+- Verify `prepare_public_history.sh` refuses non-bare repositories and requires explicit history-rewrite confirmation before changing refs.
+- Scan all branches and tags for credentials, personal configuration, internal service URLs, and unlicensed assets before changing repository visibility.

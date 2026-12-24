@@ -1,9 +1,19 @@
-from urllib.request import urlretrieve
-import os
+from urllib.request import urlopen
+from pathlib import Path
 
-def download(url,name):
-    urlretrieve(url,name)
 
-for i in range(1,75):
-    url="http://www.beautifulfractals.com/wp-content/uploads/"+"%05d"%i+"-1920x1200.jpg"
-    download(url,"FRAKTAL%05d.jpg"%i)
+BASE_URL = "https://www.beautifulfractals.com/wp-content/uploads/"
+
+
+def download(url, name):
+    target = Path(name)
+    if target.exists():
+        return
+    with urlopen(url, timeout=30) as response:
+        target.write_bytes(response.read())
+
+
+for index in range(1, 75):
+    filename = f"FRAKTAL{index:05d}.jpg"
+    url = f"{BASE_URL}{index:05d}-1920x1200.jpg"
+    download(url, filename)

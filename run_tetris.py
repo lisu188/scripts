@@ -12,7 +12,7 @@ PORT = 8000
 def main():
     os.chdir(os.path.dirname(__file__))
     handler = http.server.SimpleHTTPRequestHandler
-    httpd = socketserver.TCPServer(("", PORT), handler)
+    httpd = socketserver.TCPServer(("127.0.0.1", PORT), handler)
 
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = f"http://localhost:{PORT}/tetris.html"

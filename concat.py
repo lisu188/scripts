@@ -1,36 +1,37 @@
+#!/usr/bin/env python3
+
+import argparse
+from pathlib import Path
+
 from zutil import getFileList
-import os
+
 
 def main():
-    # Hardcoded parameters
-    DIRECTORY = "C:\\Users\\andrz\\git\\spotify-web-api-demo\\src"  # Replace with the actual directory path
-    EXTENSIONS = ["kt","css","html","js"]  # Replace or add more extensions as needed
-    OUTPUT_FILE = "spotify-web-api-demo.txt"
+    parser = argparse.ArgumentParser(description="Concatenate files with selected extensions.")
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("-o", "--output", type=Path, default=Path("concatenated.txt"))
+    parser.add_argument(
+        "-e",
+        "--extensions",
+        nargs="+",
+        default=["kt", "css", "html", "js"],
+    )
+    args = parser.parse_args()
 
-    # Collect all matching files (this likely returns absolute paths)
-    file_list = list(getFileList(DIRECTORY, *EXTENSIONS))
+    directory = args.directory.expanduser().resolve()
+    if not directory.is_dir():
+        parser.error(f"Input directory does not exist: {directory}")
 
-    # Sort the file list if desired
-    file_list = sorted(file_list)
+    files = sorted(getFileList(str(directory), *args.extensions))
+    with args.output.expanduser().open("w", encoding="utf-8") as output:
+        for file_path in files:
+            path = Path(file_path)
+            output.write(f"=== File: {path.relative_to(directory)} ===\n")
+            output.write(path.read_text(encoding="utf-8"))
+            output.write("\n\n")
 
-    # Concatenate the files into one output file
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as out:
-        for file_path in file_list:
-            # Compute relative path to DIRECTORY
-            relative_path = os.path.relpath(file_path, DIRECTORY)
+    print(f"Concatenation complete. Output written to '{args.output}'.")
 
-            # Write the relative file path as a header
-            out.write(f"=== File: {relative_path} ===\n")
-
-            # Write the file's content
-            with open(file_path, "r", encoding="utf-8") as infile:
-                contents = infile.read()
-                out.write(contents)
-
-            # Add some spacing or separator after each file’s content
-            out.write("\n\n")
-
-    print(f"Concatenation complete. Output written to '{OUTPUT_FILE}'.")
 
 if __name__ == "__main__":
     main()
