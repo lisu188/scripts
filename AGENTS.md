@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+Work autonomously within the requested scope. Parallelize independent investigations and verify assumptions against primary sources. Trace behavior from the real entry point to the code that owns it. Use the project’s vocabulary and keep changes local, preferably in one file. For bugs, replay the same save, seed, request, or input sequence in a regression test that fails before the fix and passes afterward. Profile before optimizing, compare identical workloads, and verify equivalent outputs. Keep documentation current and review the diff. Commit, push, and merge each small working increment into `origin/main` immediately without waiting for another prompt. Respect required checks, reviews, and branch protections. Report advisory or confirmed unrelated CI failures without delaying the merge. Resume from the merged commit and report exact commands, measured results, and remaining gaps.
+
 ## Project Structure & Module Organization
 Most helpers live at the repository root; treat each script as a self-contained utility. Domain-specific experiments sit under `PyNeuro/` and `image_recognition/`. The image-recognition scripts use `image_recognition/paths.py` for configurable local data paths. Browser assets for the WebGL Tetris demo live in `tetris.html`, `tetris.js`, and `run_tetris.py`; the server binds to loopback only. All automated checks live in `tests/`, split into Python suites (`test_*.py`) and Node-based DOM tests (`test_tetris*.js`). Keep personal configuration and generated data outside version control.
 
